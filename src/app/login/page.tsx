@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles,
@@ -116,6 +117,7 @@ const highlights = [
 
 /* ─── Main Login Page ─── */
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -162,9 +164,8 @@ export default function LoginPage() {
     // Reset after showing success
     setTimeout(() => {
       setIsSuccess(false);
-      // In production, navigate to the role-based dashboard
-      // router.push(`/dashboard/${selectedRole}`);
-    }, 2000);
+      router.push("/dashboard");
+    }, 1500);
   };
 
   return (

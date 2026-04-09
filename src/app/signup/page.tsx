@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles,
@@ -261,6 +262,7 @@ const highlights = [
 
 /* ─── Main Signup Page ─── */
 export default function SignupPage() {
+  const router = useRouter();
   const [formData, setFormData] = useState({
     fullName: "",
     usn: "",
@@ -344,8 +346,8 @@ export default function SignupPage() {
 
     setTimeout(() => {
       setIsSuccess(false);
-      // In production: router.push("/login") or router.push("/dashboard/student")
-    }, 2500);
+      router.push("/dashboard");
+    }, 2000);
   };
 
   return (
