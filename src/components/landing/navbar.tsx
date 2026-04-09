@@ -60,7 +60,7 @@ export default function Navbar() {
           {/* Desktop CTAs */}
           <div className="hidden md:flex items-center gap-3">
             <a
-              href="#"
+              href="/login"
               className="px-4 py-2 text-sm font-medium text-white/70 transition-colors hover:text-white"
             >
               Login
@@ -120,7 +120,7 @@ export default function Navbar() {
               ))}
               <div className="pt-3 mt-2 border-t border-white/5 flex flex-col gap-2">
                 <a
-                  href="#"
+                  href="/login"
                   className="px-4 py-2.5 text-sm font-medium text-white/70 text-center rounded-lg hover:bg-white/5 transition-colors"
                 >
                   Login
