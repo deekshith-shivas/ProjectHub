@@ -5,10 +5,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, Sparkles } from "lucide-react";
 
 const navLinks = [
-  { label: "Features", href: "#features" },
-  { label: "How It Works", href: "#how-it-works" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Contact", href: "#contact" },
+  { label: "Features", href: "/#features" },
+  { label: "How It Works", href: "/#how-it-works" },
+  { label: "Pricing", href: "/#pricing" },
+  { label: "Contact", href: "/#contact" },
 ];
 
 export default function Navbar() {
@@ -35,7 +35,7 @@ export default function Navbar() {
       <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 sm:h-18 items-center justify-between">
           {/* Logo */}
-          <a href="#" className="flex items-center gap-2.5 group">
+          <a href="/" className="flex items-center gap-2.5 group">
             <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 shadow-lg shadow-violet-500/25 transition-shadow group-hover:shadow-violet-500/40">
               <Sparkles className="h-5 w-5 text-white" />
             </div>
@@ -66,7 +66,7 @@ export default function Navbar() {
               Login
             </a>
             <a
-              href="#"
+              href="/signup"
               className="relative group inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/25 transition-all hover:shadow-violet-500/40 hover:scale-[1.02] active:scale-[0.98]"
             >
               Get Started
@@ -126,7 +126,7 @@ export default function Navbar() {
                   Login
                 </a>
                 <a
-                  href="#"
+                  href="/signup"
                   className="px-4 py-2.5 text-sm font-semibold text-white text-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/25"
                 >
                   Get Started

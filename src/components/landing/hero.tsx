@@ -244,14 +244,14 @@ export default function Hero() {
             className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4"
           >
             <a
-              href="#"
+              href="/signup"
               className="group relative inline-flex items-center gap-2.5 px-7 py-3.5 text-sm sm:text-base font-semibold text-white rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-600 shadow-xl shadow-violet-500/25 transition-all hover:shadow-violet-500/40 hover:scale-[1.02] active:scale-[0.98]"
             >
               Start for Free
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </a>
             <a
-              href="#"
+              href="#features"
               className="group inline-flex items-center gap-2.5 px-7 py-3.5 text-sm sm:text-base font-medium text-white/70 rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] hover:text-white hover:border-white/20 transition-all"
             >
               <Play className="w-4 h-4 text-violet-400" />

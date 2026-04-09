@@ -28,7 +28,7 @@ export default function Footer() {
         <div className="py-12 sm:py-16 grid grid-cols-2 md:grid-cols-6 gap-8 sm:gap-10">
           {/* Brand column */}
           <div className="col-span-2">
-            <a href="#" className="flex items-center gap-2.5 mb-4">
+            <a href="/" className="flex items-center gap-2.5 mb-4">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 shadow-lg shadow-violet-500/25">
                 <Sparkles className="h-5 w-5 text-white" />
               </div>

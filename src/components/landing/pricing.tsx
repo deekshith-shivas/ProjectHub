@@ -133,7 +133,7 @@ export default function Pricing() {
 
               {/* CTA */}
               <a
-                href="#"
+                href={plan.price === "Free" ? "/signup" : "/login"}
                 className={`group relative flex items-center justify-center gap-2 w-full py-3 px-6 text-sm font-semibold text-white rounded-xl bg-gradient-to-r ${plan.ctaGradient} shadow-lg ${plan.ctaShadow} transition-all hover:scale-[1.02] hover:shadow-xl active:scale-[0.98] mb-6`}
               >
                 {plan.price === "Free" ? "Get Started Free" : "Contact Sales"}

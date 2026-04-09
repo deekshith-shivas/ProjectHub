@@ -54,7 +54,7 @@ export default function FinalCTA() {
               {/* CTA buttons */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
                 <a
-                  href="#"
+                  href="/signup"
                   className="group relative inline-flex items-center gap-2.5 px-8 py-4 text-sm sm:text-base font-semibold text-white rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-600 shadow-xl shadow-violet-500/25 transition-all hover:shadow-violet-500/40 hover:scale-[1.02] active:scale-[0.98]"
                 >
                   Get Started — It&apos;s Free
