@@ -1,93 +1,112 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Sparkles, Github, Twitter, Linkedin, Youtube } from "lucide-react";
+import Link from "next/link";
+import { Github, Twitter, Linkedin, Mail, MapPin, Phone, Zap } from "lucide-react";
 
 const footerLinks = {
-  Product: ["Features", "Pricing", "Integrations", "Changelog", "API Docs"],
-  Company: ["About", "Blog", "Careers", "Press", "Partners"],
-  Resources: ["Documentation", "Help Center", "Community", "Webinars", "Status"],
-  Legal: ["Privacy Policy", "Terms of Service", "Cookie Policy", "GDPR", "Security"],
+  quickLinks: [
+    { name: "Features", href: "#features" },
+    { name: "How It Works", href: "#how-it-works" },
+    { name: "Explore Projects", href: "#explore" },
+    { name: "Testimonials", href: "#testimonials" }
+  ],
+  resources: [
+    { name: "Documentation", href: "#" },
+    { name: "Help Center", href: "#" },
+    { name: "Privacy Policy", href: "#" },
+    { name: "Terms of Service", href: "#" }
+  ],
+  contact: [
+    { icon: Mail, value: "support@projecthub.edu" },
+    { icon: Phone, value: "+91 (800) 123-4567" },
+    { icon: MapPin, value: "Academia Block, Tech City, India" }
+  ]
 };
 
-const socialLinks = [
-  { icon: Twitter, label: "Twitter", href: "#" },
-  { icon: Github, label: "GitHub", href: "#" },
-  { icon: Linkedin, label: "LinkedIn", href: "#" },
-  { icon: Youtube, label: "YouTube", href: "#" },
-];
-
-export default function Footer() {
+export function Footer() {
   return (
-    <footer id="contact" className="relative border-t border-white/5">
-      {/* Background */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-violet-600/5 rounded-full blur-[120px]" />
-
-      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Main footer */}
-        <div className="py-12 sm:py-16 grid grid-cols-2 md:grid-cols-6 gap-8 sm:gap-10">
-          {/* Brand column */}
-          <div className="col-span-2">
-            <a href="/" className="flex items-center gap-2.5 mb-4">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 shadow-lg shadow-violet-500/25">
-                <Sparkles className="h-5 w-5 text-white" />
+    <footer className="bg-slate-900 text-white pt-24 pb-12 overflow-hidden">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16 px-4">
+          
+          {/* Brand Col */}
+          <div className="space-y-6">
+            <Link href="/" className="flex items-center gap-2 group">
+              <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-600/20 group-hover:scale-105 transition-transform">
+                <Zap className="w-6 h-6 fill-current" />
               </div>
-              <span className="text-lg font-bold tracking-tight text-white">
-                Project<span className="gradient-text">Hub</span>
+              <span className="text-xl font-bold tracking-tight">
+                Project<span className="text-blue-400">Hub</span>
               </span>
-            </a>
-            <p className="text-sm text-white/30 leading-relaxed mb-6 max-w-xs">
-              The AI-powered academic project management platform trusted by
-              students, faculty, and administrators at leading institutions
-              worldwide.
+            </Link>
+            <p className="text-slate-400 text-sm font-medium leading-relaxed max-w-xs">
+              The premier SaaS platform for BCA academic project management, 
+              connecting students and faculty through high-fidelity collaboration.
             </p>
-
-            {/* Social links */}
-            <div className="flex items-center gap-3">
-              {socialLinks.map((social) => (
-                <a
-                  key={social.label}
-                  href={social.href}
-                  aria-label={social.label}
-                  className="flex items-center justify-center w-9 h-9 rounded-lg bg-white/[0.03] border border-white/[0.06] text-white/30 hover:text-white/60 hover:bg-white/[0.06] hover:border-white/10 transition-all"
-                >
-                  <social.icon className="w-4 h-4" />
-                </a>
-              ))}
+            <div className="flex gap-4">
+              <button className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center hover:bg-blue-600 transition-colors">
+                <Github className="w-5 h-5 text-white" />
+              </button>
+              <button className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center hover:bg-blue-600 transition-colors">
+                <Twitter className="w-5 h-5 text-white" />
+              </button>
+              <button className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center hover:bg-blue-600 transition-colors">
+                <Linkedin className="w-5 h-5 text-white" />
+              </button>
             </div>
           </div>
 
-          {/* Link columns */}
-          {Object.entries(footerLinks).map(([category, links]) => (
-            <div key={category}>
-              <h4 className="text-xs font-semibold text-white/60 uppercase tracking-wider mb-4">
-                {category}
-              </h4>
-              <ul className="space-y-2.5">
-                {links.map((link) => (
-                  <li key={link}>
-                    <a
-                      href="#"
-                      className="text-sm text-white/30 hover:text-white/60 transition-colors"
-                    >
-                      {link}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          {/* Quick Links */}
+          <div>
+            <h4 className="text-xs font-black text-blue-400 uppercase tracking-[0.3em] mb-8">Quick Links</h4>
+            <ul className="space-y-4">
+              {footerLinks.quickLinks.map((link) => (
+                <li key={link.name}>
+                  <Link href={link.href} className="text-slate-400 hover:text-white font-medium text-sm transition-colors">
+                    {link.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Resources */}
+          <div>
+            <h4 className="text-xs font-black text-blue-400 uppercase tracking-[0.3em] mb-8">Resources</h4>
+            <ul className="space-y-4">
+              {footerLinks.resources.map((link) => (
+                <li key={link.name}>
+                  <Link href={link.href} className="text-slate-400 hover:text-white font-medium text-sm transition-colors">
+                    {link.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Contact */}
+          <div>
+            <h4 className="text-xs font-black text-blue-400 uppercase tracking-[0.3em] mb-8">Get In Touch</h4>
+            <ul className="space-y-4">
+              {footerLinks.contact.map((item, i) => (
+                <li key={i} className="flex items-center gap-3 text-slate-400">
+                  <item.icon className="w-4 h-4 text-blue-400" />
+                  <span className="text-sm font-medium">{item.value}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="py-5 sm:py-6 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-white/20">
-            &copy; {new Date().getFullYear()} ProjectHub. All rights reserved.
+        {/* Bottom Line */}
+        <div className="pt-8 border-t border-slate-800 flex flex-col md:flex-row justify-between items-center gap-6 px-4">
+          <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">
+            © {new Date().getFullYear()} ProjectHub SaaS • All rights reserved.
           </p>
-          <div className="flex items-center gap-1.5 text-xs text-white/20">
-            <span>Built with</span>
-            <span className="text-violet-400">♥</span>
-            <span>for academia</span>
+          <div className="flex gap-8 text-slate-500 text-xs font-bold uppercase tracking-widest">
+            <Link href="#" className="hover:text-white transition-colors">Privacy</Link>
+            <Link href="#" className="hover:text-white transition-colors">Terms</Link>
+            <Link href="#" className="hover:text-white transition-colors">Security</Link>
           </div>
         </div>
       </div>

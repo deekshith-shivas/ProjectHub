@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 
 export async function GET(
   request: NextRequest,
@@ -8,42 +9,32 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const currentStudent = await db.student.findFirst();
+    const { userId } = await getSession();
 
     const project = await db.project.findUnique({
       where: { id },
       include: {
-        student: {
+        user: {
           select: {
             id: true,
             name: true,
-            usn: true,
+            studentId: true,
             avatar: true,
             department: true,
           },
         },
-        likes: currentStudent
-          ? { where: { studentId: currentStudent.id } }
-          : false,
-        bookmarks: currentStudent
-          ? { where: { studentId: currentStudent.id } }
-          : false,
-        _count: {
-          select: {
-            likes: true,
-            bookmarks: true,
-            comments: true,
-          },
-        },
+        likes: userId ? { where: { userId } } : false,
+        bookmarks: userId ? { where: { userId } } : false,
+        counts: true,
         comments: {
           include: {
-            student: {
-              select: { id: true, name: true, avatar: true, usn: true },
+            user: {
+              select: { id: true, name: true, avatar: true, studentId: true },
             },
             replies: {
               include: {
-                student: {
-                  select: { id: true, name: true, avatar: true, usn: true },
+                user: {
+                  select: { id: true, name: true, avatar: true, studentId: true },
                 },
               },
             },
@@ -58,24 +49,13 @@ export async function GET(
     }
 
     return NextResponse.json({
-      id: project.id,
-      title: project.title,
-      description: project.description,
-      techStack: project.techStack,
-      liveUrl: project.liveUrl,
-      githubUrl: project.githubUrl,
-      tags: project.tags,
-      status: project.status,
-      views: project.views,
-      student: project.student,
-      isLiked: project.likes?.length > 0 ?? false,
-      isBookmarked: project.bookmarks?.length > 0 ?? false,
-      likeCount: project._count.likes,
-      bookmarkCount: project._count.bookmarks,
-      commentCount: project._count.comments,
-      comments: project.comments,
-      createdAt: project.createdAt,
-      updatedAt: project.updatedAt,
+      ...project,
+      student: project.user, // for backward compatibility in UI
+      isLiked: !!project.likes?.length,
+      isBookmarked: !!project.bookmarks?.length,
+      likeCount: project.counts?.likeCount || 0,
+      bookmarkCount: project.counts?.bookmarkCount || 0,
+      commentCount: project.counts?.commentCount || 0,
     });
   } catch (error) {
     console.error("Project GET error:", error);
@@ -92,18 +72,25 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const currentStudent = await db.student.findFirst();
-    if (!currentStudent) {
-      return NextResponse.json({ error: "No student found" }, { status: 404 });
+    const { userId, role } = await getSession();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await request.json();
     const { title, description, techStack, liveUrl, githubUrl, tags, status } = body;
 
     const existing = await db.project.findUnique({ where: { id } });
-    if (!existing || existing.studentId !== currentStudent.id) {
+    if (!existing) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
+
+    // Role check
+    if (existing.userId !== userId && role !== "FACULTY" && role !== "ADMIN") {
+       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    }
+
+    const updatedStatus = status ? status.toUpperCase() : existing.status;
 
     const project = await db.project.update({
       where: { id },
@@ -114,9 +101,23 @@ export async function PUT(
         ...(liveUrl !== undefined && { liveUrl }),
         ...(githubUrl !== undefined && { githubUrl }),
         ...(tags !== undefined && { tags }),
-        ...(status !== undefined && { status }),
+        status: updatedStatus,
       },
     });
+
+    if (updatedStatus === "SUBMITTED" && existing.status !== "SUBMITTED") {
+      await db.notification.create({
+        data: {
+          userId: existing.userId,
+          title: "Project Submitted",
+          message: `Project "${project.title}" has been placed in the evaluation queue.`,
+          type: "INFO",
+        }
+      });
+      await db.activityLog.create({
+         data: { userId: existing.userId, action: "PROJECT_SUBMIT", projectId: id, severity: "INFO" }
+      });
+    }
 
     return NextResponse.json(project);
   } catch (error) {
@@ -134,21 +135,35 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    const currentStudent = await db.student.findFirst();
-    if (!currentStudent) {
-      return NextResponse.json({ error: "No student found" }, { status: 404 });
+    const { userId, role } = await getSession();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const existing = await db.project.findUnique({ where: { id } });
-    if (!existing || existing.studentId !== currentStudent.id) {
+    if (!existing) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
+    // Check auth
+    if (existing.userId !== userId && role !== "ADMIN") {
+       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    }
+
+    // Manual cascading just in case schema doesn't completely support it on SQLite
     await db.like.deleteMany({ where: { projectId: id } });
     await db.bookmark.deleteMany({ where: { projectId: id } });
     await db.comment.deleteMany({ where: { projectId: id } });
-    await db.submission.deleteMany({ where: { projectId: id } });
+    await db.activityLog.deleteMany({ where: { projectId: id } });
+    await db.projectCounts.deleteMany({ where: { projectId: id } });
+    await db.peerReview.deleteMany({ where: { projectId: id } });
+    
     await db.project.delete({ where: { id } });
+
+    await db.userCounts.update({
+       where: { userId: existing.userId },
+       data: { projectCount: { decrement: 1 } }
+    });
 
     return NextResponse.json({ message: "Project deleted successfully" });
   } catch (error) {

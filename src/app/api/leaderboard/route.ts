@@ -45,25 +45,25 @@ export async function GET() {
     // Sort by score descending
     leaderboard.sort((a, b) => b.score - a.score);
 
-    // Add rank
-    leaderboard.forEach((entry, index) => {
-      entry.rank = index + 1;
-    });
+    const fullLeaderboard = leaderboard.map((entry, index) => ({
+      ...entry,
+      rank: index + 1
+    }));
 
     // Get the first student as "current student"
     const currentStudent = students[0];
     const myRank = currentStudent
-      ? leaderboard.find((e) => e.id === currentStudent.id)
+      ? fullLeaderboard.find((e) => e.id === currentStudent.id)
       : null;
-    const classAverage = leaderboard.length > 0
-      ? Math.round(leaderboard.reduce((sum, e) => sum + e.score, 0) / leaderboard.length)
+    const classAverage = fullLeaderboard.length > 0
+      ? Math.round(fullLeaderboard.reduce((sum, e) => sum + e.score, 0) / fullLeaderboard.length)
       : 0;
 
     return NextResponse.json({
-      leaderboard,
+      leaderboard: fullLeaderboard,
       myRank: myRank ? { rank: myRank.rank, score: myRank.score } : null,
       classAverage,
-      totalStudents: leaderboard.length,
+      totalStudents: fullLeaderboard.length,
     });
   } catch (error) {
     console.error("Leaderboard GET error:", error);

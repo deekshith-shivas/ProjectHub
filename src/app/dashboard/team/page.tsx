@@ -2,89 +2,49 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Plus,
-  Users,
-  Crown,
-  Trash2,
-  Loader2,
+import { 
+  Users, 
+  Plus, 
+  MoreVertical, 
   X,
   UserPlus,
-  FolderKanban,
+  Mail,
   Shield,
-  Briefcase,
+  Layers,
+  ArrowRight
 } from "lucide-react";
-
-/* ─── Types ─── */
-interface StudentInfo {
-  id: string;
-  name: string;
-  avatar: string;
-  usn: string;
-  department: string;
-}
+import { toast } from "sonner";
 
 interface TeamMember {
   id: string;
-  studentId: string;
+  name: string;
+  avatar?: string;
   role: string;
-  student: StudentInfo;
 }
 
-interface TeamData {
+interface Team {
   id: string;
   name: string;
   description: string;
-  leaderId: string;
-  leader: StudentInfo;
+  memberCount: number;
+  projectCount: number;
   members: TeamMember[];
-  projects: { id: string; title: string; status: string }[];
-  createdAt: string;
 }
 
-/* ─── Loading Skeleton ─── */
-function TeamSkeleton() {
-  return (
-    <div className="glass-card rounded-2xl p-6 animate-pulse space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="h-5 w-40 rounded-lg bg-white/[0.06]" />
-        <div className="h-8 w-24 rounded-lg bg-white/[0.06]" />
-      </div>
-      <div className="h-3 w-64 rounded bg-white/[0.04]" />
-      <div className="flex gap-3">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="flex flex-col items-center gap-2">
-            <div className="w-10 h-10 rounded-full bg-white/[0.06]" />
-            <div className="h-3 w-16 rounded bg-white/[0.04]" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ─── Main Page ─── */
-export default function TeamPage() {
-  const [teams, setTeams] = useState<TeamData[]>([]);
+export default function TeamManagementPage() {
+  const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [error, setError] = useState("");
-
-  // Form state
-  const [teamName, setTeamName] = useState("");
-  const [teamDescription, setTeamDescription] = useState("");
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newTeamName, setNewTeamName] = useState("");
+  const [memberEmails, setMemberEmails] = useState<string[]>([]);
+  const [currentEmail, setCurrentEmail] = useState("");
 
   const fetchTeams = useCallback(async () => {
     try {
       const res = await fetch("/api/teams");
-      if (res.ok) {
-        const data = await res.json();
-        setTeams(data);
-      }
+      if (res.ok) setTeams(await res.json());
     } catch {
-      // Silently fail
+      toast.error("Failed to sync team registry");
     } finally {
       setLoading(false);
     }
@@ -94,270 +54,209 @@ export default function TeamPage() {
     fetchTeams();
   }, [fetchTeams]);
 
-  const handleCreateTeam = useCallback(async () => {
-    if (!teamName.trim()) {
-      setError("Team name is required");
-      return;
+  const handleAddMember = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && currentEmail) {
+      if (!memberEmails.includes(currentEmail)) {
+        setMemberEmails([...memberEmails, currentEmail]);
+      }
+      setCurrentEmail("");
     }
-    setCreating(true);
-    setError("");
+  };
+
+  const createTeam = async () => {
+    if (!newTeamName) return toast.error("Team name required");
     try {
       const res = await fetch("/api/teams", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: teamName.trim(),
-          description: teamDescription.trim(),
-        }),
+        body: JSON.stringify({ name: newTeamName, memberEmails })
       });
       if (res.ok) {
-        const newTeam = await res.json();
-        setTeams((prev) => [newTeam, ...prev]);
-        setShowCreateForm(false);
-        setTeamName("");
-        setTeamDescription("");
-        // Re-fetch to get complete data with members
+        toast.success("Squad assembled successfully");
+        setCreateModalOpen(false);
+        setNewTeamName("");
+        setMemberEmails([]);
         fetchTeams();
-      } else {
-        const data = await res.json();
-        setError(data.error || "Failed to create team");
       }
     } catch {
-      setError("Something went wrong");
-    } finally {
-      setCreating(false);
+      toast.error("Deployment failed");
     }
-  }, [teamName, teamDescription, fetchTeams]);
-
-  const handleDeleteTeam = useCallback(
-    async (teamId: string) => {
-      setDeleting(teamId);
-      try {
-        const res = await fetch(`/api/teams/${teamId}`, { method: "DELETE" });
-        if (res.ok) {
-          setTeams((prev) => prev.filter((t) => t.id !== teamId));
-        }
-      } catch {
-        // Silently fail
-      } finally {
-        setDeleting(null);
-      }
-    },
-    []
-  );
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
-      >
+    <div className="space-y-8 pb-12">
+      {/* ── Header ── */}
+      <section className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Team Management</h1>
-          <p className="text-sm text-white/40 mt-1">
-            Create and manage your project teams
-          </p>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Team Management</h1>
+          <p className="text-slate-500 mt-1 font-medium">Collaborate and manage your project workgroups.</p>
         </div>
-        <motion.button
-          whileHover={{ scale: 1.02, y: -1 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => setShowCreateForm(!showCreateForm)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/20 hover:shadow-violet-500/30 transition-shadow duration-300 self-start sm:self-auto"
+        <button 
+          onClick={() => setCreateModalOpen(true)}
+          className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20 active:scale-95"
         >
-          {showCreateForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          {showCreateForm ? "Cancel" : "Create New Team"}
-        </motion.button>
-      </motion.div>
+          <Plus className="w-5 h-5" /> Assemble New Team
+        </button>
+      </section>
 
-      {/* Create Team Form */}
-      <AnimatePresence>
-        {showCreateForm && (
-          <motion.div
-            initial={{ opacity: 0, y: -10, height: 0 }}
-            animate={{ opacity: 1, y: 0, height: "auto" }}
-            exit={{ opacity: 0, y: -10, height: 0 }}
-            transition={{ duration: 0.3 }}
-            className="overflow-hidden"
-          >
-            <div className="glass-card rounded-2xl p-6 space-y-4">
-              <h2 className="text-lg font-semibold text-white/90 flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-violet-400" />
-                Create New Team
-              </h2>
-
-              {error && (
-                <div className="rounded-lg p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
-                  {error}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-white/60 mb-1.5">
-                  Team Name <span className="text-red-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={teamName}
-                  onChange={(e) => setTeamName(e.target.value)}
-                  placeholder="e.g., CodeCrafters"
-                  className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-white/60 mb-1.5">
-                  Description
-                </label>
-                <textarea
-                  value={teamDescription}
-                  onChange={(e) => setTeamDescription(e.target.value)}
-                  placeholder="What is this team about?"
-                  rows={3}
-                  className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200 resize-none"
-                />
-              </div>
-
-              <button
-                onClick={handleCreateTeam}
-                disabled={creating}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/20 hover:shadow-violet-500/30 transition-shadow duration-300 disabled:opacity-50"
-              >
-                {creating ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Plus className="w-4 h-4" />
-                )}
-                Create Team
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Teams Grid */}
+      {/* ── Grid ── */}
       {loading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {[1, 2].map((i) => (
-            <TeamSkeleton key={i} />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="h-48 bg-slate-200 rounded-2xl animate-pulse" />
           ))}
         </div>
-      ) : teams.length > 0 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <AnimatePresence>
-            {teams.map((team) => (
-              <motion.div
-                key={team.id}
-                layout
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.3 }}
-                className="glass-card rounded-2xl p-6 flex flex-col"
-              >
-                {/* Header */}
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <h3 className="text-base font-semibold text-white/90 flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-violet-400" />
-                      {team.name}
-                    </h3>
-                    {team.projects.length > 0 && (
-                      <p className="text-xs text-white/30 mt-1 flex items-center gap-1">
-                        <FolderKanban className="w-3 h-3" />
-                        {team.projects.map((p) => p.title).join(", ")}
-                      </p>
-                    )}
+      ) : teams.length === 0 ? (
+        <div className="p-20 text-center bg-white border border-slate-200 border-dashed rounded-3xl">
+          <Users className="w-12 h-12 text-slate-200 mx-auto mb-4" />
+          <h3 className="text-lg font-bold text-slate-800">No teams yet</h3>
+          <p className="text-slate-500 text-sm mt-1 mb-6">Create a squad to start collaborating on complex systems.</p>
+          <button onClick={() => setCreateModalOpen(true)} className="text-blue-600 font-bold hover:underline">
+            Assemble Team Now →
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {teams.map((team, i) => (
+            <motion.div
+              key={team.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+              className="bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:shadow-slate-200/50 transition-all group relative overflow-hidden flex flex-col"
+            >
+              <div className="flex items-start justify-between mb-6">
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-600/20">
+                  <Users className="w-6 h-6" />
+                </div>
+                <button className="text-slate-300 hover:text-slate-600 transition-colors">
+                  <MoreVertical className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div>
+                <h3 className="text-lg font-black text-slate-900 group-hover:text-blue-600 transition-colors">
+                  {team.name}
+                </h3>
+                <div className="flex items-center gap-4 mt-3">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 uppercase tracking-tight">
+                    <Users className="w-3.5 h-3.5" /> {team.memberCount} Members
                   </div>
-                  <button
-                    onClick={() => handleDeleteTeam(team.id)}
-                    disabled={deleting === team.id}
-                    className="flex items-center justify-center w-8 h-8 rounded-lg text-white/20 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200 disabled:opacity-50"
-                    title="Dissolve Team"
-                  >
-                    {deleting === team.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-4 h-4" />
-                    )}
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 uppercase tracking-tight">
+                    <Layers className="w-3.5 h-3.5" /> {team.projectCount} Projects
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between">
+                <div className="flex -space-x-3 overflow-hidden">
+                  {team.members?.slice(0, 4).map((member, idx) => (
+                    <div 
+                      key={member.id} 
+                      className="inline-block h-8 w-8 rounded-lg ring-2 ring-white bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-600 uppercase"
+                      title={member.name}
+                    >
+                      {member.name?.[0] || 'U'}
+                    </div>
+                  ))}
+                  {(team.memberCount || 0) > 4 && (
+                    <div className="inline-block h-8 w-8 rounded-lg ring-2 ring-white bg-blue-50 flex items-center justify-center text-[10px] font-black text-blue-600">
+                      +{(team.memberCount || 0) - 4}
+                    </div>
+                  )}
+                </div>
+                <button className="p-2 text-slate-300 hover:text-blue-600 transition-colors">
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      )}
+
+      {/* ── Create Team Modal ── */}
+      <AnimatePresence>
+        {createModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setCreateModalOpen(false)}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden"
+            >
+              <div className="p-8">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-2xl font-black text-slate-900 tracking-tight">Assemble Squad</h3>
+                  <button onClick={() => setCreateModalOpen(false)} className="p-2 text-slate-400 hover:bg-slate-50 rounded-xl">
+                    <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                {team.description && (
-                  <p className="text-xs text-white/35 mb-4 leading-relaxed">
-                    {team.description}
-                  </p>
-                )}
+                <div className="space-y-6">
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block mb-2">Squad Label</label>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. Project Alpha-X"
+                      value={newTeamName}
+                      onChange={e => setNewTeamName(e.target.value)}
+                      className="w-full px-4 py-3 bg-slate-50 border-transparent rounded-2xl text-sm font-medium focus:bg-white focus:border-blue-500 transition-all outline-none border"
+                    />
+                  </div>
 
-                {/* Members */}
-                <div className="mt-auto pt-3 border-t border-white/[0.06]">
-                  <p className="text-xs text-white/30 mb-3 font-medium">
-                    Members ({team.members.length + 1})
-                  </p>
-                  <div className="flex flex-wrap gap-3">
-                    {/* Leader */}
-                    <div className="flex flex-col items-center gap-1.5">
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block mb-2">Member Matrix (Press Enter to add)</label>
+                    <div className="space-y-3">
                       <div className="relative">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500/50 to-cyan-500/50 border border-white/[0.1] flex items-center justify-center text-[11px] font-bold text-white/80">
-                          {team.leader.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
-                        </div>
-                        <Crown className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 text-amber-400" />
+                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <input 
+                          type="email" 
+                          placeholder="collaborator@vimtech.edu"
+                          value={currentEmail}
+                          onChange={e => setCurrentEmail(e.target.value)}
+                          onKeyDown={handleAddMember}
+                          className="w-full pl-10 pr-4 py-3 bg-slate-50 border-transparent rounded-2xl text-sm font-medium focus:bg-white focus:border-blue-500 transition-all outline-none border"
+                        />
                       </div>
-                      <span className="text-[10px] text-amber-400/80 font-medium">
-                        {team.leader.name.split(" ")[0]}
-                      </span>
-                    </div>
-                    {/* Members */}
-                    {team.members
-                      .filter((m) => m.studentId !== team.leaderId)
-                      .map((member) => (
-                        <div key={member.id} className="flex flex-col items-center gap-1.5">
-                          <div className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-[11px] font-bold text-white/50">
-                            {member.student.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+                      <div className="flex flex-wrap gap-2">
+                        {memberEmails.map((email) => (
+                          <div key={email} className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold border border-blue-100">
+                            {email}
+                            <button onClick={() => setMemberEmails(memberEmails.filter(e => e !== email))}>
+                              <X className="w-3 h-3" />
+                            </button>
                           </div>
-                          <span className="text-[10px] text-white/30">
-                            {member.student.name.split(" ")[0]}
-                          </span>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
-      ) : (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="flex flex-col items-center justify-center py-20 px-4 text-center"
-        >
-          <div className="relative mb-6">
-            <div className="flex items-center justify-center w-20 h-20 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
-              <Users className="w-9 h-9 text-white/[0.15]" strokeWidth={1.5} />
-            </div>
-            <div className="absolute inset-0 -z-10 w-20 h-20 rounded-2xl bg-violet-500/[0.05] blur-xl" />
+              </div>
+
+              <div className="p-6 bg-slate-50 flex gap-4">
+                <button 
+                  onClick={() => setCreateModalOpen(false)}
+                  className="flex-1 py-3 bg-white border border-slate-200 text-slate-500 rounded-xl text-sm font-bold hover:bg-slate-100 transition-all"
+                >
+                  Abort
+                </button>
+                <button 
+                  onClick={createTeam}
+                  className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
+                >
+                  Initialize Squad
+                </button>
+              </div>
+            </motion.div>
           </div>
-          <h3 className="text-lg font-semibold text-white/70 mb-2">
-            No teams yet
-          </h3>
-          <p className="text-sm text-white/30 max-w-sm leading-relaxed mb-6">
-            Create your first team to collaborate on projects with your batchmates.
-          </p>
-          <motion.button
-            whileHover={{ scale: 1.02, y: -1 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => setShowCreateForm(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/20 hover:shadow-violet-500/30 transition-shadow duration-300"
-          >
-            <Plus className="w-4 h-4" />
-            Create Your First Team
-          </motion.button>
-        </motion.div>
-      )}
+        )}
+      </AnimatePresence>
     </div>
   );
 }

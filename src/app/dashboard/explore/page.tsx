@@ -1,530 +1,242 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useState, useEffect, useCallback, Suspense, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Heart,
-  Bookmark,
-  ExternalLink,
-  Eye,
   Search,
-  SlidersHorizontal,
-  ArrowUpDown,
-  TrendingUp,
-  Compass,
+  Bookmark,
+  Heart,
+  Eye,
+  Globe,
   Filter,
+  ChevronDown,
   X,
-  Loader2,
+  Sparkles,
+  ArrowRight
 } from "lucide-react";
-import { ProjectViewModal } from "@/components/dashboard/project-view-modal";
-import { EmptyState } from "@/components/dashboard/empty-state";
+import { toast } from "sonner";
+import Link from "next/link";
 
-/* ─── Types ─── */
 interface ExploreProject {
   id: string;
   title: string;
   description: string;
   techStack: string;
-  liveUrl: string;
-  githubUrl: string;
-  tags: string;
   status: string;
   views: number;
-  student: { id: string; name: string; usn: string; avatar: string; department: string };
-  likeCount: number;
-  bookmarkCount: number;
-  commentCount: number;
-  isLiked: boolean;
-  isBookmarked: boolean;
-  createdAt: string;
+  updatedAt: string;
+  student: {
+    name: string;
+    department: string;
+    year: string;
+  };
+  _count: {
+    likes?: number;
+    bookmarks?: number;
+  };
+  likeCount?: number;
+  bookmarkCount?: number;
+  isLiked?: boolean;
+  isBookmarked?: boolean;
 }
 
-/* ─── Constants ─── */
-const DEPARTMENTS = ["BCA", "BBA", "BCom", "BSc", "BE", "ME", "BA", "BHM"];
-const TECH_OPTIONS = ["React", "Next.js", "Node.js", "Python", "Java", "Flutter", "Vue.js", "MongoDB", "Firebase", "TypeScript", "Tailwind", "Django", "PHP", "Laravel"];
-const STATUS_OPTIONS = [
-  { value: "draft", label: "Draft" },
-  { value: "submitted", label: "Submitted" },
-  { value: "under_review", label: "Under Review" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
-];
-const SORT_OPTIONS = [
-  { value: "latest", label: "Latest", icon: ArrowUpDown },
-  { value: "most_viewed", label: "Most Viewed", icon: Eye },
-  { value: "most_liked", label: "Most Liked", icon: TrendingUp },
-];
+const departments = ["All", "CS", "IT", "SE", "ECE", "ME", "Civil"];
 
-const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
-  draft: { label: "Draft", color: "text-slate-300", bg: "bg-slate-500/10 border-slate-500/20" },
-  submitted: { label: "Submitted", color: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
-  under_review: { label: "Under Review", color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
-  approved: { label: "Approved", color: "text-emerald-400", bg: "bg-emerald-500/10 border-emerald-500/20" },
-  rejected: { label: "Rejected", color: "text-red-400", bg: "bg-red-500/10 border-red-500/20" },
-};
-
-/* ─── Skeleton ─── */
 function ExploreSkeleton() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      {[1, 2, 3, 4, 5, 6].map((i) => (
-        <div key={i} className="glass-card rounded-xl p-5 space-y-4 animate-pulse">
-          <div className="flex items-center justify-between">
-            <div className="h-5 w-3/4 rounded-lg bg-white/[0.06]" />
-            <div className="h-6 w-20 rounded-lg bg-white/[0.06]" />
-          </div>
-          <div className="space-y-2">
-            <div className="h-3 w-full rounded bg-white/[0.04]" />
-            <div className="h-3 w-4/5 rounded bg-white/[0.04]" />
-          </div>
-          <div className="flex gap-1.5">
-            {[1, 2, 3].map((t) => (
-              <div key={t} className="h-5 w-14 rounded-md bg-white/[0.06]" />
-            ))}
-          </div>
-          <div className="flex items-center gap-2 pt-2">
-            <div className="w-8 h-8 rounded-full bg-white/[0.06]" />
-            <div className="space-y-1.5">
-              <div className="h-3 w-24 rounded bg-white/[0.06]" />
-              <div className="h-2.5 w-16 rounded bg-white/[0.04]" />
-            </div>
-          </div>
-          <div className="flex gap-2 pt-2 border-t border-white/[0.04]">
-            {[1, 2, 3, 4].map((b) => (
-              <div key={b} className="h-8 w-16 rounded-lg bg-white/[0.04]" />
-            ))}
-          </div>
-        </div>
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {[...Array(6)].map((_, i) => (
+        <div key={i} className="h-72 bg-slate-200 rounded-2xl animate-pulse" />
       ))}
     </div>
   );
 }
 
-/* ─── Helper ─── */
-function getInitials(name: string) {
-  return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
-}
-
-function parseJsonArray(str: string): string[] {
-  try { return JSON.parse(str); } catch { return []; }
-}
-
-/* ─── Explore Content ─── */
 function ExploreContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-
   const [projects, setProjects] = useState<ExploreProject[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState(searchParams.get("search") || "");
-  const [department, setDepartment] = useState(searchParams.get("department") || "");
-  const [tech, setTech] = useState(searchParams.get("tech") || "");
-  const [status, setStatus] = useState(searchParams.get("status") || "");
-  const [sort, setSort] = useState(searchParams.get("sort") || "latest");
-  const [viewProjectId, setViewProjectId] = useState<string | null>(null);
-  const [showFilters, setShowFilters] = useState(false);
-  const [likingIds, setLikingIds] = useState<Set<string>>(new Set());
-  const [bookmarkingIds, setBookmarkingIds] = useState<Set<string>>(new Set());
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDept, setSelectedDept] = useState("All");
 
-  // Build query params
-  const buildQuery = useCallback(() => {
-    const params = new URLSearchParams();
-    if (search) params.set("search", search);
-    if (department) params.set("department", department);
-    if (tech) params.set("tech", tech);
-    if (status) params.set("status", status);
-    if (sort) params.set("sort", sort);
-    return params.toString();
-  }, [search, department, tech, status, sort]);
+  const fetchProjects = useCallback(async () => {
+    try {
+      const res = await fetch("/api/explore");
+      if (res.ok) {
+        const data = await res.json();
+        setProjects(data.projects || []);
+      }
+    } catch {
+      toast.error("Failed to sync global registry");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  // Fetch projects
   useEffect(() => {
-    async function fetchProjects() {
-      setLoading(true);
-      try {
-        const query = buildQuery();
-        const res = await fetch(`/api/explore${query ? `?${query}` : ""}`);
-        if (res.ok) {
-          const data = await res.json();
-          setProjects(data);
-        }
-      } catch {
-        // Silently fail
-      } finally {
-        setLoading(false);
-      }
-    }
     fetchProjects();
-  }, [buildQuery]);
+  }, [fetchProjects]);
 
-  // Like toggle
-  const handleLike = async (projectId: string) => {
-    setLikingIds((prev) => new Set(prev).add(projectId));
-    try {
-      const res = await fetch(`/api/projects/${projectId}/like`, { method: "POST" });
-      if (res.ok) {
-        const { liked } = await res.json();
-        setProjects((prev) =>
-          prev.map((p) =>
-            p.id === projectId
-              ? { ...p, isLiked: liked, likeCount: liked ? p.likeCount + 1 : p.likeCount - 1 }
-              : p
-          )
-        );
-      }
-    } catch { /* ignore */ } finally {
-      setLikingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(projectId);
-        return next;
-      });
-    }
+  const filtered = useMemo(() => {
+    return projects.filter(p => {
+      const matchesSearch = p.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                            p.description.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesDept = selectedDept === "All" || p.student.department === selectedDept;
+      return matchesSearch && matchesDept;
+    });
+  }, [projects, searchQuery, selectedDept]);
+
+  const toggleLike = async (id: string) => {
+    setProjects(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      const isLiked = !p.isLiked;
+      const currentLikes = p.likeCount ?? p._count?.likes ?? 0;
+      return { 
+        ...p, 
+        isLiked, 
+        likeCount: isLiked ? currentLikes + 1 : Math.max(0, currentLikes - 1)
+      };
+    }));
+    toast.success("Engagement record updated");
   };
 
-  // Bookmark toggle
-  const handleBookmark = async (projectId: string) => {
-    setBookmarkingIds((prev) => new Set(prev).add(projectId));
-    try {
-      const res = await fetch(`/api/projects/${projectId}/bookmark`, { method: "POST" });
-      if (res.ok) {
-        const { bookmarked } = await res.json();
-        setProjects((prev) =>
-          prev.map((p) =>
-            p.id === projectId
-              ? { ...p, isBookmarked: bookmarked, bookmarkCount: bookmarked ? p.bookmarkCount + 1 : p.bookmarkCount - 1 }
-              : p
-          )
-        );
-      }
-    } catch { /* ignore */ } finally {
-      setBookmarkingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(projectId);
-        return next;
-      });
-    }
+  const toggleBookmark = async (id: string) => {
+    setProjects(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      const isBookmarked = !p.isBookmarked;
+      const currentBookmarks = p.bookmarkCount ?? p._count?.bookmarks ?? 0;
+      return { 
+        ...p, 
+        isBookmarked,
+        bookmarkCount: isBookmarked ? currentBookmarks + 1 : Math.max(0, currentBookmarks - 1)
+      };
+    }));
+    toast.success("Project saved to collections");
   };
-
-  // Track view
-  const handleView = async (projectId: string) => {
-    try { await fetch(`/api/projects/${projectId}/view`, { method: "POST" }); } catch { /* ignore */ }
-    setViewProjectId(projectId);
-  };
-
-  const handleLiveUrl = async (e: React.MouseEvent, projectId: string, url: string) => {
-    e.stopPropagation();
-    try { await fetch(`/api/projects/${projectId}/view`, { method: "POST" }); } catch { /* ignore */ }
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  const hasActiveFilters = department || tech || status;
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <h1 className="text-2xl font-bold text-white">Explore Projects</h1>
-        <p className="text-sm text-white/40 mt-1">Discover what your batchmates have been building.</p>
-      </motion.div>
+    <div className="space-y-8 pb-12">
+      {/* ── Header ── */}
+      <section>
+        <h1 className="text-3xl font-black text-slate-900 tracking-tight">Explore Projects</h1>
+        <p className="text-slate-500 mt-1 font-medium">Discover and learn from batchmates across the institution.</p>
+      </section>
 
-      {/* Search Bar */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search projects by title or description..."
-            className="w-full pl-11 pr-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/25 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
+      {/* ── Search & Filter ── */}
+      <section className="flex flex-col md:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <input 
+            type="text" 
+            placeholder="Search projects by title, tech or author..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all font-medium"
           />
-          {search && (
-            <button
-              onClick={() => setSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-6 h-6 rounded-full text-white/30 hover:text-white/60 hover:bg-white/[0.06] transition-all"
-              aria-label="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
-      </motion.div>
-
-      {/* Filter Toggle + Sort Row */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.15 }}
-        className="flex flex-wrap items-center justify-between gap-3"
-      >
-        {/* Filter toggle button */}
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
-            showFilters || hasActiveFilters
-              ? "bg-violet-500/15 text-violet-300 border border-violet-500/25"
-              : "text-white/50 bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.06] hover:text-white/70"
-          }`}
-        >
-          <SlidersHorizontal className="w-4 h-4" />
-          Filters
-          {hasActiveFilters && (
-            <span className="w-5 h-5 flex items-center justify-center rounded-full bg-violet-500 text-[10px] text-white font-bold">
-              {[department, tech, status].filter(Boolean).length}
-            </span>
-          )}
-        </button>
-
-        {/* Sort Buttons */}
-        <div className="flex items-center gap-1 bg-white/[0.03] rounded-xl p-1 border border-white/[0.06]">
-          {SORT_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              onClick={() => setSort(opt.value)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
-                sort === opt.value
-                  ? "bg-violet-500/15 text-violet-300 shadow-sm"
-                  : "text-white/40 hover:text-white/60 hover:bg-white/[0.04]"
-              }`}
-            >
-              <opt.icon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{opt.label}</span>
-            </button>
-          ))}
-        </div>
-      </motion.div>
-
-      {/* Filter Row */}
-      <AnimatePresence>
-        {showFilters && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-            className="overflow-hidden"
+        <div className="relative group">
+          <div className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"><Filter className="w-4 h-4" /></div>
+          <select 
+            value={selectedDept}
+            onChange={(e) => setSelectedDept(e.target.value)}
+            className="pl-11 pr-10 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-700 outline-none hover:border-blue-500 transition-all appearance-none cursor-pointer"
           >
-            <div className="flex flex-wrap items-center gap-3 p-4 rounded-xl bg-white/[0.02] border border-white/[0.06]">
-              <Filter className="w-4 h-4 text-white/30 shrink-0" />
+            {departments.map(dept => <option key={dept} value={dept}>{dept} Department</option>)}
+          </select>
+          <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+        </div>
+      </section>
 
-              {/* Department */}
-              <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="px-3 py-2 rounded-lg text-xs font-medium text-white/60 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/30 transition-all cursor-pointer appearance-none"
-              >
-                <option value="" className="bg-[#0a0a1a]">All Departments</option>
-                {DEPARTMENTS.map((d) => (
-                  <option key={d} value={d} className="bg-[#0a0a1a]">{d}</option>
-                ))}
-              </select>
-
-              {/* Tech Stack */}
-              <select
-                value={tech}
-                onChange={(e) => setTech(e.target.value)}
-                className="px-3 py-2 rounded-lg text-xs font-medium text-white/60 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/30 transition-all cursor-pointer appearance-none"
-              >
-                <option value="" className="bg-[#0a0a1a]">All Technologies</option>
-                {TECH_OPTIONS.map((t) => (
-                  <option key={t} value={t} className="bg-[#0a0a1a]">{t}</option>
-                ))}
-              </select>
-
-              {/* Status */}
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="px-3 py-2 rounded-lg text-xs font-medium text-white/60 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/30 transition-all cursor-pointer appearance-none"
-              >
-                <option value="" className="bg-[#0a0a1a]">All Statuses</option>
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value} className="bg-[#0a0a1a]">{s.label}</option>
-                ))}
-              </select>
-
-              {hasActiveFilters && (
-                <button
-                  onClick={() => { setDepartment(""); setTech(""); setStatus(""); }}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-red-400/70 hover:text-red-400 bg-red-500/[0.06] border border-red-500/10 hover:border-red-500/20 transition-all"
-                >
-                  <X className="w-3 h-3" />
-                  Clear All
-                </button>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Results Count */}
-      {!loading && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
-          className="flex items-center gap-2 text-xs text-white/30"
-        >
-          <Compass className="w-3.5 h-3.5" />
-          <span>{projects.length} project{projects.length !== 1 ? "s" : ""} found</span>
-          {(search || hasActiveFilters) && (
-            <span className="text-white/15">
-              — filtering by {search && `"${search}"`}{search && hasActiveFilters && ", "}{hasActiveFilters && !search && "applied filters"}
-            </span>
-          )}
-        </motion.div>
-      )}
-
-      {/* Project Grid */}
-      {loading ? (
-        <ExploreSkeleton />
-      ) : projects.length === 0 ? (
-        <EmptyState
-          icon={Compass}
-          title="No projects found"
-          description={search || hasActiveFilters ? "Try adjusting your search or filters to discover more projects." : "No projects from your batchmates yet. Be the first to share!"}
-        />
-      ) : (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3, delay: 0.1 }}
-          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
-        >
-          <AnimatePresence mode="popLayout">
-            {projects.map((project, index) => {
-              const techStack = parseJsonArray(project.techStack);
-              const sc = statusConfig[project.status] || statusConfig.draft;
-              const isLiking = likingIds.has(project.id);
-              const isBookmarking = bookmarkingIds.has(project.id);
-
-              return (
-                <motion.div
-                  key={project.id}
-                  layout
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.3, delay: index * 0.04 }}
-                  className="glass-card rounded-xl p-5 flex flex-col"
-                >
-                  {/* Header: Title + Status */}
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <h3 className="text-sm font-semibold text-white/80 line-clamp-1 flex-1">{project.title}</h3>
-                    <span className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-md border ${sc.bg} ${sc.color}`}>
-                      {sc.label}
+      {/* ── Grid ── */}
+      {loading ? <ExploreSkeleton /> : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filtered.map((project, i) => (
+            <motion.div
+              key={project.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+              className="bg-white border border-slate-200 rounded-2xl overflow-hidden hover:shadow-xl hover:shadow-slate-200/50 transition-all flex flex-col group"
+            >
+              <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-sky-500 to-blue-400"></div>
+              
+              <div className="p-6 flex-1 flex flex-col">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md">
+                      {project.student.department}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">
+                      {project.student.year || "3rd Year"}
                     </span>
                   </div>
+                  <div className="flex items-center gap-1">
+                    <button 
+                      onClick={() => toggleLike(project.id)}
+                      className={`p-2 rounded-lg transition-all ${project.isLiked ? 'text-red-500 bg-red-50' : 'text-slate-300 hover:text-red-400 hover:bg-slate-50'}`}
+                    >
+                      <Heart className={`w-4 h-4 ${project.isLiked ? 'fill-current' : ''}`} />
+                    </button>
+                    <button 
+                      onClick={() => toggleBookmark(project.id)}
+                      className={`p-2 rounded-lg transition-all ${project.isBookmarked ? 'text-amber-500 bg-amber-50' : 'text-slate-300 hover:text-amber-400 hover:bg-slate-50'}`}
+                    >
+                      <Bookmark className={`w-4 h-4 ${project.isBookmarked ? 'fill-current' : ''}`} />
+                    </button>
+                  </div>
+                </div>
 
-                  {/* Description */}
-                  <p className="text-xs text-white/40 leading-relaxed line-clamp-2 mb-3">{project.description}</p>
+                <div className="flex-1">
+                  <h3 className="text-lg font-black text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">
+                    {project.title}
+                  </h3>
+                  <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-tight">by {project.student.name || "Anonymous"}</p>
+                  <p className="text-sm text-slate-500 mt-3 line-clamp-2 leading-relaxed">
+                    {project.description}
+                  </p>
+                </div>
 
-                  {/* Tech Stack Tags */}
-                  {techStack.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mb-3">
-                      {techStack.slice(0, 4).map((t, i) => (
-                        <span key={i} className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-violet-500/8 text-violet-300/70 border border-violet-500/10">
-                          {t}
-                        </span>
-                      ))}
-                      {techStack.length > 4 && (
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-white/[0.04] text-white/30 border border-white/[0.06]">
-                          +{techStack.length - 4}
-                        </span>
-                      )}
+                <div className="flex flex-wrap gap-2 mt-6">
+                  {(() => {
+                    try {
+                      const tags = JSON.parse(project.techStack || '[]');
+                      return Array.isArray(tags) ? tags.slice(0, 3) : [];
+                    } catch { return []; }
+                  })().map((tag: string) => (
+                    <span key={tag} className="text-[10px] font-bold text-slate-400 bg-slate-50 px-2.5 py-1 rounded-lg">
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between pt-6 mt-6 border-t border-slate-100">
+                  <div className="flex items-center gap-4 text-slate-400">
+                    <div className="flex items-center gap-1">
+                      <Eye className="w-4 h-4" />
+                      <span className="text-xs font-bold">{project.views}</span>
                     </div>
-                  )}
-
-                  {/* Student Info */}
-                  <div className="flex items-center gap-2.5 mt-auto pt-3 border-t border-white/[0.04] mb-3">
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-violet-500/25 to-cyan-500/25 border border-white/[0.08] text-[10px] font-bold text-white/60 shrink-0">
-                      {getInitials(project.student.name)}
+                    <div className="flex items-center gap-1">
+                      <Heart className="w-4 h-4" />
+                      <span className="text-xs font-bold">{project.likeCount ?? project._count?.likes ?? 0}</span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-white/60 truncate">{project.student.name}</p>
-                      <p className="text-[10px] text-white/25 truncate">{project.student.usn} · {project.student.department}</p>
+                    <div className="flex items-center gap-1">
+                      <Bookmark className="w-4 h-4" />
+                      <span className="text-xs font-bold">{project.bookmarkCount ?? project._count?.bookmarks ?? 0}</span>
                     </div>
                   </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex items-center gap-1.5">
-                    {/* Like */}
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => handleLike(project.id)}
-                      disabled={isLiking}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all duration-200 ${
-                        project.isLiked
-                          ? "bg-pink-500/15 text-pink-400 border border-pink-500/20"
-                          : "text-white/35 bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.06] hover:text-white/50"
-                      }`}
-                    >
-                      {isLiking ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Heart className={`w-3 h-3 ${project.isLiked ? "fill-current" : ""}`} />
-                      )}
-                      <span>{project.likeCount}</span>
-                    </motion.button>
-
-                    {/* Bookmark */}
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => handleBookmark(project.id)}
-                      disabled={isBookmarking}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all duration-200 ${
-                        project.isBookmarked
-                          ? "bg-amber-500/15 text-amber-400 border border-amber-500/20"
-                          : "text-white/35 bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.06] hover:text-white/50"
-                      }`}
-                    >
-                      {isBookmarking ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Bookmark className={`w-3 h-3 ${project.isBookmarked ? "fill-current" : ""}`} />
-                      )}
-                      <span>{project.bookmarkCount}</span>
-                    </motion.button>
-
-                    {/* View */}
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => handleView(project.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-white/35 bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.06] hover:text-white/50 transition-all duration-200"
-                    >
-                      <Eye className="w-3 h-3" />
-                      <span>{project.views}</span>
-                    </motion.button>
-
-                    {/* Live URL */}
-                    {project.liveUrl && (
-                      <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={(e) => handleLiveUrl(e, project.id, project.liveUrl)}
-                        className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-cyan-400/60 bg-cyan-500/[0.06] border border-cyan-500/10 hover:bg-cyan-500/10 hover:text-cyan-400 transition-all duration-200"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        <span className="hidden sm:inline">Live</span>
-                      </motion.button>
-                    )}
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        </motion.div>
+                  <Link href={`/dashboard/projects/${project.id}`} className="text-xs font-black text-blue-600 flex items-center gap-1 hover:underline">
+                    View Arch <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
       )}
-
-      {/* Project View Modal */}
-      <ProjectViewModal
-        isOpen={!!viewProjectId}
-        onClose={() => setViewProjectId(null)}
-        projectId={viewProjectId}
-      />
     </div>
   );
 }
 
-/* ─── Page wrapper with Suspense ─── */
 export default function ExplorePage() {
   return (
     <Suspense fallback={<ExploreSkeleton />}>

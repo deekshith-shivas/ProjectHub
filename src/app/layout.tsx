@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./premium.css";
 import { Toaster } from "@/components/ui/toaster";
 
 const inter = Inter({
@@ -45,9 +46,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="dark">
+    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">
       <body
-        className={`${inter.variable} ${geistMono.variable} font-sans antialiased bg-[#050510] text-[#f0f0f5]`}
+        className={`${inter.variable} ${geistMono.variable} font-sans antialiased premium`}
       >
         {children}
         <Toaster />

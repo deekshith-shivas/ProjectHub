@@ -1,511 +1,315 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Sparkles,
-  LayoutDashboard,
-  FolderKanban,
-  UploadCloud,
-  Compass,
-  Users,
-  Bell,
-  BarChart3,
-  MessageSquareText,
+import { usePathname, useRouter } from "next/navigation";
+import { 
+  LayoutDashboard, 
+  FolderKanban, 
+  Globe, 
+  Users, 
+  MessageSquare, 
+  Bell, 
+  User, 
+  Sparkles, 
+  BarChart3, 
+  Calendar,
+  Award,
+  Activity,
+  BookOpen,
+  Palette,
+  GraduationCap,
+  StickyNote,
+  Flag,
+  Lightbulb,
+  MessagesSquare,
+  ListTodo,
+  FileText,
   Trophy,
-  Megaphone,
-  CalendarDays,
-  Settings,
+  Bookmark,
   LogOut,
   Menu,
-  X,
+  Search,
+  ChevronRight,
+  X
 } from "lucide-react";
+import { LogoutModal } from "@/components/LogoutModal";
+import { motion, AnimatePresence } from "framer-motion";
 
-/* ─── Types ─── */
 interface Profile {
   name: string;
   usn: string;
   department: string;
-  year: string;
-  email: string;
-  avatar?: string;
 }
 
-/* ─── Nav Section ─── */
-interface NavItem {
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  href: string;
-  badge?: string;
-  hasBadge?: boolean;
-  badgeCount?: number;
-  disabled?: boolean;
-  disabledLabel?: string;
-}
+const navGroups = [
+  {
+    label: "MAIN",
+    items: [
+      { id: "overview", label: "Overview", icon: LayoutDashboard, href: "/dashboard" },
+      { id: "projects", label: "My Projects", icon: FolderKanban, href: "/dashboard/projects" },
+      { id: "explore", label: "Explore Projects", icon: Globe, href: "/dashboard/explore" },
+      { id: "teams", label: "Teams", icon: Users, href: "/dashboard/team" },
+    ],
+  },
+  {
+    label: "ACADEMIC",
+    items: [
+      { id: "deadlines", label: "Deadlines & Calendar", icon: Calendar, href: "/dashboard/deadlines" },
+      { id: "milestones", label: "Project Milestones", icon: Flag, href: "/dashboard/milestones" },
+      { id: "ideas", label: "Idea Board", icon: Lightbulb, href: "/dashboard/ideas" },
+      { id: "peerReview", label: "Peer Review Hub", icon: MessagesSquare, href: "/dashboard/peer-review" },
+    ],
+  },
+  {
+    label: "GROWTH",
+    items: [
+      { id: "analytics", label: "Analytics", icon: BarChart3, href: "/dashboard/analytics" },
+      { id: "skills", label: "Skill Tracker", icon: GraduationCap, href: "/dashboard/skills" },
+      { id: "badges", label: "Achievements & Badges", icon: Award, href: "/dashboard/badges" },
+      { id: "leaderboard", label: "Department Leaderboard", icon: Trophy, href: "/dashboard/leaderboard" },
+      { id: "weeklyReport", label: "Weekly Report", icon: FileText, href: "/dashboard/weekly-report" },
+    ],
+  },
+  {
+    label: "RESOURCES",
+    items: [
+      { id: "resources", label: "Resource Library", icon: BookOpen, href: "/dashboard/resources" },
+      { id: "portfolio", label: "Portfolio Builder", icon: Palette, href: "/dashboard/portfolio" },
+      { id: "mentorship", label: "Mentorship Hub", icon: StickyNote, href: "/dashboard/mentorship" },
+      { id: "ai", label: "AI Suggestions", icon: Sparkles, href: "/dashboard/ai-suggestions" },
+    ],
+  },
+  {
+    label: "ACCOUNT",
+    items: [
+      { id: "feedback", label: "Feedback Center", icon: MessageSquare, href: "/dashboard/feedback" },
+      { id: "notifications", label: "Notifications", icon: Bell, href: "/dashboard/notifications" },
+      { id: "activity", label: "Activity Timeline", icon: Activity, href: "/dashboard/activity" },
+      { id: "saved", label: "Saved/Bookmarks", icon: Bookmark, href: "/dashboard/saved" },
+      { id: "profile", label: "Profile Settings", icon: User, href: "/dashboard/settings" },
+    ],
+  },
+] as const;
 
-interface NavSection {
-  title: string;
-  items: NavItem[];
-}
-
-/* ─── Sidebar Content (shared between mobile & desktop) ─── */
-function SidebarContent({
-  profile,
-  unreadCount,
-  projectCount,
-  feedbackCount,
-  pathname,
-  onClose,
-}: {
-  profile: Profile | null;
-  unreadCount: number;
-  projectCount: number;
-  feedbackCount: number;
-  pathname: string;
-  onClose?: () => void;
-}) {
-  const navSections: NavSection[] = [
-    {
-      title: "Overview",
-      items: [
-        { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
-      ],
-    },
-    {
-      title: "Projects",
-      items: [
-        {
-          label: "My Projects",
-          icon: FolderKanban,
-          href: "/dashboard/projects",
-          hasBadge: true,
-          badgeCount: projectCount,
-        },
-        { label: "Submit Project", icon: UploadCloud, href: "/dashboard/submit" },
-        {
-          label: "Explorer",
-          icon: Compass,
-          href: "/dashboard/explore",
-          badge: "Live",
-        },
-      ],
-    },
-    {
-      title: "Collaboration",
-      items: [
-        { label: "Team Management", icon: Users, href: "/dashboard/team" },
-        {
-          label: "Notifications",
-          icon: Bell,
-          href: "/dashboard/notifications",
-          hasBadge: true,
-          badgeCount: unreadCount,
-        },
-      ],
-    },
-    {
-      title: "Insights",
-      items: [
-        { label: "Analytics", icon: BarChart3, href: "/dashboard/analytics" },
-        {
-          label: "Faculty Feedback",
-          icon: MessageSquareText,
-          href: "/dashboard/feedback",
-          hasBadge: true,
-          badgeCount: feedbackCount,
-        },
-        { label: "Leaderboard", icon: Trophy, href: "/dashboard/leaderboard" },
-      ],
-    },
-    {
-      title: "Schedule",
-      items: [
-        { label: "Announcements", icon: Megaphone, href: "/dashboard/announcements" },
-        { label: "Calendar & Deadlines", icon: CalendarDays, href: "/dashboard/calendar" },
-      ],
-    },
-    {
-      title: "Account",
-      items: [
-        { label: "Settings", icon: Settings, href: "/dashboard/settings" },
-      ],
-    },
-  ];
-
-  return (
-    <div className="flex flex-col h-full">
-      {/* Logo */}
-      <Link
-        href="/dashboard"
-        onClick={onClose}
-        className="flex items-center gap-3 px-5 py-6 group"
-      >
-        <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 shadow-lg shadow-violet-500/25">
-          <Sparkles className="h-5 w-5 text-white" />
-        </div>
-        <span className="text-xl font-bold tracking-tight text-white">
-          Project<span className="gradient-text">Hub</span>
-        </span>
-      </Link>
-
-      {/* Nav items */}
-      <nav className="flex-1 px-3 mt-2 space-y-5 overflow-y-auto">
-        {navSections.map((section) => (
-          <div key={section.title}>
-            {/* Section label */}
-            <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-white/20">
-              {section.title}
-            </p>
-            <div className="space-y-0.5">
-              {section.items.map((item) => {
-                const isActive =
-                  item.href === "/dashboard"
-                    ? pathname === "/dashboard"
-                    : pathname.startsWith(item.href);
-                const badgeValue = item.hasBadge
-                  ? item.badgeCount || 0
-                  : undefined;
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.disabled ? "#" : item.href}
-                    onClick={
-                      item.disabled
-                        ? (e) => {
-                            e.preventDefault();
-                            onClose?.();
-                          }
-                        : onClose
-                    }
-                    className={`
-                      relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium
-                      transition-all duration-200 group
-                      ${
-                        item.disabled
-                          ? "text-white/20 cursor-not-allowed"
-                          : isActive
-                            ? "bg-violet-500/10 text-violet-300"
-                            : "text-white/50 hover:text-white/80 hover:bg-white/[0.04]"
-                      }
-                    `}
-                  >
-                    {/* Active left accent */}
-                    {isActive && !item.disabled && (
-                      <motion.div
-                        layoutId="sidebar-active"
-                        className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-gradient-to-b from-violet-500 to-cyan-500"
-                        transition={{
-                          type: "spring",
-                          stiffness: 350,
-                          damping: 30,
-                        }}
-                      />
-                    )}
-                    <div className="relative shrink-0">
-                      <item.icon
-                        className={`w-[18px] h-[18px] ${
-                          item.disabled
-                            ? "text-white/15"
-                            : isActive
-                              ? "text-violet-400"
-                              : "text-white/30 group-hover:text-white/50"
-                        } transition-colors`}
-                      />
-                      {/* Count badge */}
-                      {badgeValue !== undefined && badgeValue > 0 && (
-                        <span className="absolute -top-1.5 -right-2 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-[10px] font-bold text-white shadow-lg shadow-red-500/30">
-                          {badgeValue > 99 ? "99+" : badgeValue}
-                        </span>
-                      )}
-                    </div>
-                    <span className="flex-1">{item.label}</span>
-                    {/* Static badge */}
-                    {item.badge && !item.hasBadge && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
-                        {item.badge}
-                      </span>
-                    )}
-                    {/* Disabled label */}
-                    {item.disabled && item.disabledLabel && (
-                      <span className="text-[10px] text-white/15 bg-white/[0.03] px-1.5 py-0.5 rounded-md border border-white/[0.06]">
-                        {item.disabledLabel}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      {/* Bottom: Student info + Logout */}
-      <div className="mt-auto px-3 pb-4">
-        <div className="h-px bg-white/[0.06] mb-3" />
-
-        {/* Student card */}
-        {profile ? (
-          <div className="flex items-center gap-3 px-3 py-2.5 mb-1">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/40 to-cyan-500/40 border border-white/[0.08] text-xs font-bold text-white/80">
-              {profile.name
-                .split(" ")
-                .map((n) => n[0])
-                .join("")
-                .toUpperCase()
-                .slice(0, 2)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-white/80 truncate">
-                {profile.name}
-              </p>
-              <p className="text-[11px] text-white/30 truncate">
-                {profile.usn} · {profile.department}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-3 px-3 py-2.5 mb-1">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.04] border border-white/[0.08] animate-pulse" />
-            <div className="flex-1 space-y-1.5">
-              <div className="h-3 w-24 rounded bg-white/[0.06] animate-pulse" />
-              <div className="h-2.5 w-32 rounded bg-white/[0.04] animate-pulse" />
-            </div>
-          </div>
-        )}
-
-        {/* Logout */}
-        <Link
-          href="/"
-          className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-white/30 hover:text-red-400/80 hover:bg-red-500/[0.06] transition-all duration-200"
-        >
-          <LogOut className="w-[18px] h-[18px]" />
-          <span>Logout</span>
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-/* ─── Topbar ─── */
-function Topbar({
-  profile,
-  unreadCount,
-  onMenuClick,
-}: {
-  profile: Profile | null;
-  unreadCount: number;
-  onMenuClick: () => void;
-}) {
-  return (
-    <header className="fixed top-0 right-0 left-0 md:left-64 h-16 z-30 flex items-center justify-between px-4 md:px-6 glass-strong border-b border-white/[0.06]">
-      {/* Left: hamburger + title */}
-      <div className="flex items-center gap-3">
-        <button
-          onClick={onMenuClick}
-          className="md:hidden flex items-center justify-center w-9 h-9 rounded-lg text-white/50 hover:text-white/80 hover:bg-white/[0.04] transition-all duration-200"
-          aria-label="Toggle sidebar"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-
-        <Link
-          href="/dashboard"
-          className="md:hidden flex items-center gap-2 mr-1"
-        >
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-cyan-500">
-            <Sparkles className="h-3.5 w-3.5 text-white" />
-          </div>
-          <span className="text-sm font-bold text-white">
-            Project<span className="gradient-text">Hub</span>
-          </span>
-        </Link>
-      </div>
-
-      {/* Right: notification + avatar */}
-      <div className="flex items-center gap-2">
-        <Link
-          href="/dashboard/notifications"
-          className="relative flex items-center justify-center w-9 h-9 rounded-lg text-white/50 hover:text-white/80 hover:bg-white/[0.04] transition-all duration-200"
-        >
-          <Bell className="w-[18px] h-[18px]" />
-          {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-[10px] font-bold text-white shadow-lg shadow-red-500/30">
-              {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
-          )}
-        </Link>
-
-        <Link href="/dashboard/profile" className="flex items-center">
-          {profile ? (
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/50 to-cyan-500/50 border border-white/[0.08] text-[11px] font-bold text-white/80 hover:border-violet-500/30 transition-colors">
-              {profile.name
-                .split(" ")
-                .map((n) => n[0])
-                .join("")
-                .toUpperCase()
-                .slice(0, 2)}
-            </div>
-          ) : (
-            <div className="flex h-8 w-8 rounded-full bg-white/[0.04] border border-white/[0.08] animate-pulse" />
-          )}
-        </Link>
-      </div>
-    </header>
-  );
-}
-
-/* ─── Main Dashboard Layout ─── */
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [projectCount, setProjectCount] = useState(0);
-  const [feedbackCount, setFeedbackCount] = useState(0);
+  const [showLogout, setShowLogout] = useState(false);
 
-  // Fetch profile
   useEffect(() => {
     async function fetchProfile() {
       try {
         const res = await fetch("/api/profile");
-        if (res.ok) {
-          const data = await res.json();
-          setProfile(data);
-        }
-      } catch {
-        // Silently fail — use skeleton
-      }
+        if (res.ok) setProfile(await res.json());
+      } catch { }
     }
     fetchProfile();
   }, []);
 
-  // Fetch notifications count
-  useEffect(() => {
-    async function fetchNotifications() {
-      try {
-        const res = await fetch("/api/notifications");
-        if (res.ok) {
-          const data = await res.json();
-          setUnreadCount(data.unreadCount ?? 0);
-        }
-      } catch {
-        // Silently fail
-      }
+  const getPageTitle = () => {
+    for (const group of navGroups) {
+      const active = group.items.find((i) => i.href === pathname);
+      if (active) return active.label;
     }
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
-  }, []);
+    return "Dashboard";
+  };
 
-  // Fetch project count
-  useEffect(() => {
-    async function fetchProjectCount() {
-      try {
-        const res = await fetch("/api/projects");
-        if (res.ok) {
-          const data = await res.json();
-          setProjectCount(Array.isArray(data) ? data.length : 0);
-        }
-      } catch {
-        // Silently fail
-      }
-    }
-    fetchProjectCount();
-  }, []);
-
-  // Fetch feedback count
-  useEffect(() => {
-    async function fetchFeedbackCount() {
-      try {
-        const res = await fetch("/api/feedback");
-        if (res.ok) {
-          const data = await res.json();
-          setFeedbackCount(Array.isArray(data) ? data.filter((f: { replied: boolean }) => !f.replied).length : 0);
-        }
-      } catch {
-        // Silently fail
-      }
-    }
-    fetchFeedbackCount();
-  }, []);
-
-  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+  const flatNavItems = navGroups.flatMap((g) => g.items);
 
   return (
-    <div className="min-h-screen bg-[#050510]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 z-40 bg-[#0a0a1a] border-r border-white/[0.06] flex-col">
-        <SidebarContent
-          profile={profile}
-          unreadCount={unreadCount}
-          projectCount={projectCount}
-          feedbackCount={feedbackCount}
-          pathname={pathname}
-        />
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-violet-500/20 to-transparent" />
+    <div className="min-h-screen flex bg-[#F8FAFC]">
+      {/* ── Sidebar (Desktop) ── */}
+      <aside className="fixed inset-y-0 left-0 w-64 bg-[#172554] text-white hidden lg:flex flex-col z-50">
+        <div className="p-6 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-black text-white">PH</div>
+          <span className="font-bold text-lg tracking-tight">ProjectHub</span>
+        </div>
+
+        <div className="mt-10 px-4 flex-1 overflow-y-auto">
+          {navGroups.map((group) => (
+            <div key={group.label} className="mb-6">
+              <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">
+                {group.label}
+              </div>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group ${
+                        isActive
+                          ? "bg-[#2563EB] text-white shadow-lg shadow-blue-900/40"
+                          : "text-slate-300/80 hover:bg-white/5 hover:text-white"
+                      }`}
+                    >
+                      <item.icon className={`w-4 h-4 ${isActive ? "text-white" : "text-slate-300/70 group-hover:text-white"}`} />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="p-4 mt-auto">
+          <button 
+            onClick={() => setShowLogout(true)}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-all group"
+          >
+            <LogOut className="w-4 h-4" />
+            Logout
+          </button>
+
+          <div 
+            onClick={() => router.push("/dashboard/settings")}
+            className="mt-4 p-3 bg-white/5 rounded-2xl flex items-center gap-3 cursor-pointer hover:bg-white/10 transition-all border border-white/5"
+          >
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-sm font-bold text-white uppercase">
+              {profile?.name?.[0] || "S"}
+            </div>
+            <div className="flex-1 overflow-hidden">
+              <div className="text-xs font-bold truncate">{profile?.name || "Student"}</div>
+              <div className="text-[10px] text-slate-500 truncate uppercase tracking-widest">{profile?.department || "BCA"}</div>
+            </div>
+          </div>
+        </div>
       </aside>
 
-      {/* Mobile Sidebar Overlay */}
+      {/* ── Mobile Sidebar Header ── */}
       <AnimatePresence>
         {sidebarOpen && (
           <>
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
-              onClick={closeSidebar}
+              onClick={() => setSidebarOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] lg:hidden"
             />
-            <motion.aside
-              initial={{ x: -280 }}
+            <motion.div 
+              initial={{ x: "-100%" }}
               animate={{ x: 0 }}
-              exit={{ x: -280 }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="fixed left-0 top-0 bottom-0 w-[280px] z-50 bg-[#0a0a1a] border-r border-white/[0.06] flex flex-col md:hidden shadow-2xl shadow-black/40"
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              className="fixed inset-y-0 left-0 w-72 bg-[#172554] text-white z-[70] lg:hidden flex flex-col"
             >
-              <button
-                onClick={closeSidebar}
-                className="absolute top-4 right-3 flex items-center justify-center w-8 h-8 rounded-lg text-white/40 hover:text-white/70 hover:bg-white/[0.04] transition-all z-10"
-                aria-label="Close sidebar"
-              >
-                <X className="w-4 h-4" />
-              </button>
-              <SidebarContent
-                profile={profile}
-                unreadCount={unreadCount}
-                projectCount={projectCount}
-                feedbackCount={feedbackCount}
-                pathname={pathname}
-                onClose={closeSidebar}
-              />
-            </motion.aside>
+              <div className="p-6 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-black text-white">PH</div>
+                  <span className="font-bold text-lg tracking-tight">ProjectHub</span>
+                </div>
+                <button onClick={() => setSidebarOpen(false)} className="text-slate-400 hover:text-white p-2">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mt-8 px-4 flex-1 space-y-1 overflow-y-auto">
+                {navGroups.map((group) => (
+                  <div key={group.label} className="mb-6">
+                    <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">
+                      {group.label}
+                    </div>
+                    <div className="space-y-1">
+                      {group.items.map((item) => {
+                        const isActive = pathname === item.href;
+                        return (
+                          <Link
+                            key={item.id}
+                            href={item.href}
+                            onClick={() => setSidebarOpen(false)}
+                            className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all ${
+                              isActive
+                                ? "bg-[#2563EB] text-white shadow-lg shadow-blue-900/40"
+                                : "text-slate-300/80 hover:bg-white/5 hover:text-white"
+                            }`}
+                          >
+                            <item.icon className="w-5 h-5" />
+                            {item.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-4 mt-auto">
+                <div 
+                  onClick={() => router.push("/dashboard/settings")}
+                  className="p-4 bg-white/5 rounded-2xl flex items-center gap-3"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-sm font-bold text-white uppercase">
+                    {profile?.name?.[0] || "S"}
+                  </div>
+                  <div className="flex-1 overflow-hidden">
+                    <div className="text-sm font-bold truncate">{profile?.name || "Student"}</div>
+                    <div className="text-[10px] text-slate-500 truncate uppercase tracking-widest">{profile?.department || "BCA"}</div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
           </>
         )}
       </AnimatePresence>
 
-      {/* Topbar */}
-      <Topbar
-        profile={profile}
-        unreadCount={unreadCount}
-        onMenuClick={() => setSidebarOpen(true)}
-      />
+      {/* ── Main Content Area ── */}
+      <div className="flex-1 flex flex-col lg:pl-64 min-h-screen">
+        {/* Topbar */}
+        <header className="sticky top-0 h-16 bg-white/80 backdrop-blur-md border-b border-slate-200 z-40 flex items-center justify-between px-4 lg:px-8">
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight hidden sm:block">
+              {getPageTitle()}
+            </h2>
+          </div>
 
-      {/* Main Content Area */}
-      <main className="md:ml-64 pt-16 min-h-screen">
-        <div className="fixed inset-0 pointer-events-none">
-          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-violet-600/[0.03] rounded-full blur-[150px]" />
-          <div className="absolute bottom-0 left-1/4 w-[400px] h-[400px] bg-cyan-600/[0.02] rounded-full blur-[120px]" />
-        </div>
-        <div className="relative z-10 p-4 md:p-6 lg:p-8">{children}</div>
-      </main>
+          <div className="flex items-center gap-2 sm:gap-4 flex-1 max-w-sm mx-4">
+            <div className="relative w-full">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input 
+                type="text" 
+                placeholder="Search command center..."
+                className="w-full pl-10 pr-4 py-2 bg-slate-100 border-transparent focus:bg-white focus:border-blue-500 rounded-xl text-sm transition-all focus:ring-4 focus:ring-blue-500/10 placeholder:text-slate-400 outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 sm:gap-3">
+            <Link href="/dashboard/notifications" className="p-2 text-slate-500 hover:bg-slate-100 rounded-xl relative">
+              <Bell className="w-5 h-5" />
+              <span className="absolute top-2 right-2 w-2 h-2 bg-blue-600 rounded-full border-2 border-white"></span>
+            </Link>
+            <div 
+              onClick={() => router.push("/dashboard/settings")}
+              className="flex items-center gap-2 pl-2 cursor-pointer group"
+            >
+              <div className="w-8 h-8 rounded-lg bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 group-hover:bg-blue-600 group-hover:text-white transition-all">
+                {profile?.name?.[0] || "S"}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Dynamic Section Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
+          <div className="max-w-7xl mx-auto h-full">
+            {children}
+          </div>
+        </main>
+      </div>
+
+      {showLogout && <LogoutModal onCancel={() => setShowLogout(false)} />}
     </div>
   );
 }

@@ -1,46 +1,31 @@
 import { NextResponse } from "next/server";
-import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const currentStudent = await db.student.findFirst();
-    if (!currentStudent) {
-      return NextResponse.json({ error: "No student found" }, { status: 404 });
+    const { userId } = await getSession();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { searchParams } = new URL(req.url);
+    const targetUserId = searchParams.get("userId") || userId;
+    const status = searchParams.get("status");
+
+    const conditions: any = { userId: targetUserId };
+    if (status && status !== "ALL") conditions.status = status;
+
     const projects = await db.project.findMany({
-      where: { studentId: currentStudent.id },
+      where: conditions,
       orderBy: { createdAt: "desc" },
       include: {
-        _count: {
-          select: {
-            likes: true,
-            bookmarks: true,
-            comments: true,
-          },
-        },
-      },
+        counts: true,
+        team: true
+      }
     });
 
-    return NextResponse.json(
-      projects.map((p) => ({
-        id: p.id,
-        title: p.title,
-        description: p.description,
-        techStack: p.techStack,
-        liveUrl: p.liveUrl,
-        githubUrl: p.githubUrl,
-        tags: p.tags,
-        status: p.status,
-        views: p.views,
-        likeCount: p._count.likes,
-        bookmarkCount: p._count.bookmarks,
-        commentCount: p._count.comments,
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-      }))
-    );
+    return NextResponse.json({ success: true, projects });
   } catch (error) {
     console.error("Projects GET error:", error);
     return NextResponse.json(
@@ -50,36 +35,60 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(req: Request) {
   try {
-    const currentStudent = await db.student.findFirst();
-    if (!currentStudent) {
-      return NextResponse.json({ error: "No student found" }, { status: 404 });
+    const { userId } = await getSession();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { title, description, techStack, liveUrl, githubUrl, tags, status } = body;
+    const body = await req.json();
+    const { title, description, techStack, githubUrl, liveUrl, status } = body;
 
-    if (!title || typeof title !== "string" || title.trim().length === 0) {
+    if (!title) {
       return NextResponse.json({ error: "Title is required" }, { status: 400 });
     }
 
+    const initialStatus = status === "SUBMITTED" ? "SUBMITTED" : "DRAFT";
+
     const project = await db.project.create({
       data: {
-        title: title.trim(),
+        title,
         description: description || "",
         techStack: techStack || "[]",
-        liveUrl: liveUrl || "",
         githubUrl: githubUrl || "",
-        tags: tags || "[]",
-        status: status || "draft",
-        studentId: currentStudent.id,
+        liveUrl: liveUrl || "",
+        userId,
+        status: initialStatus,
       },
     });
 
-    return NextResponse.json(project, { status: 201 });
+    await db.projectCounts.create({
+      data: { projectId: project.id }
+    });
+
+    await db.userCounts.update({
+      where: { userId },
+      data: { projectCount: { increment: 1 } }
+    });
+
+    if (initialStatus === "SUBMITTED") {
+       await db.activityLog.create({
+         data: { userId, action: "PROJECT_SUBMIT", projectId: project.id, severity: "INFO" }
+       });
+       // Auto-notify system
+       await db.notification.create({
+         data: { userId, title: "Project Submitted", message: `Your project ${title} has been submitted for review.`, type: "INFO" }
+       });
+    } else {
+       await db.activityLog.create({
+         data: { userId, action: "PROJECT_CREATE", projectId: project.id, severity: "INFO" }
+       });
+    }
+
+    return NextResponse.json({ success: true, project });
   } catch (error) {
-    console.error("Projects POST error:", error);
+    console.error("Project POST error:", error);
     return NextResponse.json(
       { error: "Failed to create project" },
       { status: 500 }

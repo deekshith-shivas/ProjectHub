@@ -1,23 +1,21 @@
 import { NextResponse } from "next/server";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
-    const currentStudent = await db.student.findFirst();
-    if (!currentStudent) {
-      return NextResponse.json({ error: "No student found" }, { status: 404 });
-    }
+    const { userId } = await getSession();
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
     const department = searchParams.get("department") || "";
     const tech = searchParams.get("tech") || "";
-    const status = searchParams.get("status") || "";
     const sort = searchParams.get("sort") || "latest";
 
     const where: Record<string, unknown> = {
-      studentId: { not: currentStudent.id },
+      // Typically Explore only shows Approved/Published projects
+      status: "APPROVED"
     };
 
     if (search) {
@@ -28,59 +26,56 @@ export async function GET(request: NextRequest) {
     }
 
     if (department) {
-      where.student = { department };
-    }
-
-    if (status) {
-      where.status = status;
+      where.user = { department };
     }
 
     if (tech) {
       where.techStack = { contains: tech };
     }
 
-    let orderBy: Record<string, string> = { createdAt: "desc" };
+    let orderBy: any = { createdAt: "desc" };
     if (sort === "most_viewed") orderBy = { views: "desc" };
-    if (sort === "most_liked") orderBy = { likes: { _count: "desc" } };
+    if (sort === "most_liked") orderBy = { counts: { likeCount: "desc" } };
 
     const projects = await db.project.findMany({
       where,
       orderBy,
       include: {
-        student: {
+        user: {
           select: {
             id: true,
             name: true,
-            usn: true,
+            studentId: true,
             avatar: true,
             department: true,
+            year: true,
           },
         },
-        _count: {
-          select: {
-            likes: true,
-            bookmarks: true,
-            comments: true,
-          },
-        },
+        counts: true
       },
     });
 
-    // Get current student's likes and bookmarks for isLiked/isBookmarked
-    const studentLikes = await db.like.findMany({
-      where: { studentId: currentStudent.id },
-      select: { projectId: true },
-    });
-    const studentBookmarks = await db.bookmark.findMany({
-      where: { studentId: currentStudent.id },
-      select: { projectId: true },
-    });
+    let likedProjectIds = new Set<string>();
+    let bookmarkedProjectIds = new Set<string>();
+    
+    if (userId) {
+      const [userLikes, userBookmarks] = await Promise.all([
+        db.like.findMany({
+          where: { userId },
+          select: { projectId: true },
+        }),
+        db.bookmark.findMany({
+          where: { userId },
+          select: { projectId: true },
+        }),
+      ]);
+      likedProjectIds = new Set(userLikes.map((l) => l.projectId));
+      bookmarkedProjectIds = new Set(userBookmarks.map((b) => b.projectId));
+    }
 
-    const likedProjectIds = new Set(studentLikes.map((l) => l.projectId));
-    const bookmarkedProjectIds = new Set(studentBookmarks.map((b) => b.projectId));
-
-    return NextResponse.json(
-      projects.map((p) => ({
+    return NextResponse.json({
+      success: true,
+      projects: projects.map((p) => ({
         id: p.id,
         title: p.title,
         description: p.description,
@@ -90,16 +85,17 @@ export async function GET(request: NextRequest) {
         tags: p.tags,
         status: p.status,
         views: p.views,
-        student: p.student,
-        likeCount: p._count.likes,
-        bookmarkCount: p._count.bookmarks,
-        commentCount: p._count.comments,
+        student: p.user, // frontend expects object to be .student or .user
+        user: p.user,
+        likeCount: p.counts?.likeCount || 0,
+        bookmarkCount: p.counts?.bookmarkCount || 0,
+        commentCount: p.counts?.commentCount || 0,
         isLiked: likedProjectIds.has(p.id),
         isBookmarked: bookmarkedProjectIds.has(p.id),
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
       }))
-    );
+    });
   } catch (error) {
     console.error("Explore GET error:", error);
     return NextResponse.json(

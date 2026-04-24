@@ -1,3 +1,5 @@
+// prisma/schema.prisma
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,161 +9,417 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Student {
-  id                    String   @id @default(cuid())
-  name                  String
-  email                 String   @unique
-  password              String   @default("demo123")
-  phone                 String   @default("")
-  usn                   String   @unique
-  department            String   @default("BCA")
-  year                  String   @default("2nd Year")
-  semester              String   @default("3rd Semester")
-  batch                 String   @default("2024-2027")
-  institution           String   @default("Vimtech")
-  avatar                String   @default("")
-  bio                   String   @default("")
-  skills                String   @default("[]")
-  notificationSettings String   @default("{\"submissions\":true,\"feedback\":true,\"teamInvites\":true,\"announcements\":true,\"deadlines\":true}")
-  preferences           String   @default("{\"darkMode\":true,\"publicProfile\":true,\"showInShowcase\":true,\"allowLikesComments\":true}")
-  profileCompleted      Int      @default(0)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+// ── AUTH & USERS ──────────────────────────────────
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  password      String
+  role          String    @default("STUDENT") // STUDENT, FACULTY, ADMIN
+  studentId     String?
+  college       String?
+  department    String?
+  year          String?
+  avatar        String?
+  bio           String?   @default("")
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
+  // Relations
   projects      Project[]
   likes         Like[]
   bookmarks     Bookmark[]
+  feedbackGiven Feedback[]    @relation("FeedbackFrom")
+  feedbackReceived Feedback[] @relation("FeedbackTo")
   notifications Notification[]
+  teams         TeamMember[]
+  teamsCreated  Team[]        @relation("TeamCreator")
   comments      Comment[]
-  teamMemberships TeamMember[]
-  teamsLed      Team[]       @relation("TeamLeader")
+  peerReviews   PeerReview[]  @relation("ReviewerUser")
+  peerReviewed  PeerReview[]  @relation("ReviewedProject") // projects they own that got reviewed
+  ideas         Idea[]
+  ideaVotes     IdeaVote[]
+  milestones    Milestone[]   @relation("MilestoneCreator")
+  resources     Resource[]
+  achievements  UserAchievement[]
+  mentorRequests Mentorship[]  @relation("Mentee")
+  mentorSessions Mentorship[]  @relation("Mentor")
+  deadLines     Deadline[]
+  activityLog   ActivityLog[]
+  scores        Leaderboard[]
+
+  facultyAssignments Project[] @relation("FacultyAssignments")
+  counts        UserCounts?
 }
 
-model Project {
-  id          String   @id @default(cuid())
-  title       String
-  description String   @default("")
-  techStack   String   @default("[]")
-  liveUrl     String   @default("")
-  githubUrl   String   @default("")
-  tags        String   @default("[]")
-  status      String   @default("draft")
-  views       Int      @default(0)
-  studentId   String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+model UserCounts {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  projectCount  Int       @default(0)
+  likeCount     Int       @default(0)
+  reviewCount   Int       @default(0)
+  badgeCount    Int       @default(0)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
 
-  student       Student        @relation(fields: [studentId], references: [id])
+// ── PROJECTS ──────────────────────────────────────
+model Project {
+  id            String    @id @default(cuid())
+  title         String
+  description   String
+  techStack     String?   // JSON array string
+  liveUrl       String?
+  githubUrl     String?
+  status        String    @default("DRAFT") // DRAFT, SUBMITTED, IN_REVIEW, APPROVED, REJECTED, RESUBMITTED
+  views         Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  teamId        String?
+  team          Team?     @relation(fields: [teamId], references: [id])
+
+  assignedTo    String?   // faculty userId
+  assignedFaculty User?   @relation("FacultyAssignments", fields: [assignedTo], references: [id])
+
   likes         Like[]
   bookmarks     Bookmark[]
+  feedback      Feedback[] @relation("ProjectFeedback")
+  peerReviews   PeerReview[]
+  milestones    Milestone[]
   comments      Comment[]
-  submissions   Submission[]
-  team          Team?        @relation(fields: [teamId], references: [id])
-  teamId        String?
+  activityLog   ActivityLog[]
 
-  @@index([studentId])
-  @@index([status])
+  // Count virtual
+  counts        ProjectCounts?
 }
 
-model Announcement {
-  id         String   @id @default(cuid())
-  title      String
-  message    String
-  priority   String   @default("normal")
-  authorName String   @default("Admin")
-  createdAt  DateTime @default(now())
+model ProjectCounts {
+  id            String    @id @default(cuid())
+  projectId     String    @unique
+  likeCount     Int       @default(0)
+  bookmarkCount Int       @default(0)
+  feedbackCount Int       @default(0)
+  viewCount     Int       @default(0)
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }
 
+// ── LIKES ────────────────────────────────────────
+model Like {
+  id            String    @id @default(cuid())
+  createdAt     DateTime  @default(now())
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
+
+// ── BOOKMARKS ────────────────────────────────────
+model Bookmark {
+  id            String    @id @default(cuid())
+  createdAt     DateTime  @default(now())
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
+
+// ── FEEDBACK ─────────────────────────────────────
+model Feedback {
+  id            String    @id @default(cuid())
+  content       String
+  rating        Float?    @default(0)
+  status        String    @default("ACTIVE")
+  createdAt     DateTime  @default(now())
+
+  projectId     String
+  project       Project   @relation("ProjectFeedback", fields: [projectId], references: [id], onDelete: Cascade)
+
+  fromUserId    String
+  fromUser      User      @relation("FeedbackFrom", fields: [fromUserId], references: [id])
+
+  toUserId      String
+  toUser        User      @relation("FeedbackTo", fields: [toUserId], references: [id])
+}
+
+// ── NOTIFICATIONS ────────────────────────────────
+model Notification {
+  id            String    @id @default(cuid())
+  title         String
+  message       String
+  type          String    @default("INFO") // INFO, SUCCESS, WARNING, ERROR, ACHIEVEMENT
+  isRead        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  linkSection   String?   // which section to navigate to
+  linkId        String?   // related entity id
+}
+
+// ── TEAMS ────────────────────────────────────────
 model Team {
-  id          String   @id @default(cuid())
-  name        String
-  description String   @default("")
-  leaderId    String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String    @id @default(cuid())
+  name          String
+  createdAt     DateTime  @default(now())
 
-  leader  Student      @relation("TeamLeader", fields: [leaderId], references: [id])
-  members  TeamMember[]
-  projects Project[]
+  createdBy     String
+  creator       User      @relation("TeamCreator", fields: [createdBy], references: [id])
+
+  members       TeamMember[]
+  projects      Project[]
 }
 
 model TeamMember {
-  id        String   @id @default(cuid())
-  teamId    String
-  studentId String
-  role      String   @default("member")
-  joinedAt  DateTime @default(now())
+  id            String    @id @default(cuid())
+  role          String    @default("MEMBER") // CREATOR, MEMBER
 
-  team    Team   @relation(fields: [teamId], references: [id])
-  student Student @relation(fields: [studentId], references: [id])
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([teamId, studentId])
+  teamId        String
+  team          Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, teamId])
 }
 
-model Like {
-  id        String   @id @default(cuid())
-  projectId String
-  studentId String
-  createdAt DateTime @default(now())
+// ── PEER REVIEWS ─────────────────────────────────
+model PeerReview {
+  id            String    @id @default(cuid())
+  codeQuality   Int?
+  documentation Int?
+  innovation    Int?
+  presentation  Int?
+  practicality  Int?
+  overallRating Float?
+  strengths     String?
+  improvements  String?
+  suggestions   String?
+  status        String    @default("DRAFT") // DRAFT, SUBMITTED, COMPLETED
+  createdAt     DateTime  @default(now())
+  completedAt   DateTime?
 
-  project Project @relation(fields: [projectId], references: [id])
-  student Student @relation(fields: [studentId], references: [id])
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  @@unique([projectId, studentId])
+  reviewerId    String
+  reviewer      User      @relation("ReviewerUser", fields: [reviewerId], references: [id])
+
+  reviewedUserId String
+  reviewedUser   User     @relation("ReviewedProject", fields: [reviewedUserId], references: [id])
 }
 
-model Bookmark {
-  id        String   @id @default(cuid())
-  projectId String
-  studentId String
-  createdAt DateTime @default(now())
+// ── IDEAS ────────────────────────────────────────
+model Idea {
+  id            String    @id @default(cuid())
+  title         String
+  description   String
+  category      String?
+  tags          String?   // JSON array
+  status        String    @default("PENDING") // PENDING, APPROVED, REJECTED, PINNED
+  isPinned      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
 
-  project Project @relation(fields: [projectId], references: [id])
-  student Student @relation(fields: [studentId], references: [id])
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([projectId, studentId])
+  votes         IdeaVote[]
+  comments      Comment[]
+  interestedUsers String   @default("[]") // Workaround for SQLite array lacking
 }
 
-model Submission {
-  id             String    @id @default(cuid())
-  projectId      String
-  status         String    @default("draft")
-  facultyFeedback String   @default("")
-  submittedAt    DateTime?
-  reviewedAt     DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+model IdeaVote {
+  id            String    @id @default(cuid())
+  createdAt     DateTime  @default(now())
 
-  project Project @relation(fields: [projectId], references: [id])
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  ideaId        String
+  idea          Idea      @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ideaId])
 }
 
-model Notification {
-  id        String   @id @default(cuid())
-  studentId String
-  title     String
-  message   String
-  type      String   @default("info")
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  student Student @relation(fields: [studentId], references: [id])
-
-  @@index([studentId])
-}
-
+// ── COMMENTS (for ideas + projects) ──────────────
 model Comment {
-  id          String   @id @default(cuid())
-  projectId   String
-  studentId   String
-  authorName  String   @default("")
-  content     String
-  rating      Int?
-  isFaculty   Boolean  @default(false)
-  parentId    String?
-  createdAt   DateTime @default(now())
+  id            String    @id @default(cuid())
+  content       String
+  createdAt     DateTime  @default(now())
 
-  project Project @relation(fields: [projectId], references: [id])
-  student Student @relation(fields: [studentId], references: [id])
-  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
-  replies  Comment[] @relation("CommentReplies")
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  ideaId        String?
+  idea          Idea?     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+
+  projectId     String?
+  project       Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+// ── ACHIEVEMENTS & BADGES ────────────────────────
+model Achievement {
+  id            String    @id @default(cuid())
+  name          String
+  description   String
+  icon          String    // emoji
+  conditionType String    // SUBMIT_PROJECT, APPROVE_PROJECT, LIKE_COUNT, etc.
+  conditionValue Int
+  xpReward      Int       @default(100)
+  rarity        String    @default("COMMON") // COMMON, UNCOMMON, RARE, EPIC, LEGENDARY
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  
+  users         UserAchievement[]
+}
+
+model UserAchievement {
+  id            String    @id @default(cuid())
+  earnedAt      DateTime  @default(now())
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+// ── MILESTONES ───────────────────────────────────
+model Milestone {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  dueDate       DateTime?
+  status        String    @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, COMPLETED
+  completedAt   DateTime?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  createdById   String?
+  createdBy     User?     @relation("MilestoneCreator", fields: [createdById], references: [id])
+}
+
+// ── RESOURCES ────────────────────────────────────
+model Resource {
+  id            String    @id @default(cuid())
+  title         String
+  fileName      String?
+  fileType      String    // pdf, code, link, image
+  fileUrl       String?
+  fileSize      Int?
+  category      String?
+  description   String?
+  createdAt     DateTime  @default(now())
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── DEADLINES ────────────────────────────────────
+model Deadline {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  deadlineDate  DateTime
+  type          String    @default("SUBMISSION") // SUBMISSION, REVIEW, PERSONAL, EVENT
+  isCompleted   Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  projectId     String?
+}
+
+// ── LEADERBOARD ──────────────────────────────────
+model Leaderboard {
+  id            String    @id @default(cuid())
+  score         Int       @default(0)
+  period        String    @default("SEMESTER")
+  updatedAt     DateTime  @updatedAt
+
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── MENTORSHIP ───────────────────────────────────
+model Mentorship {
+  id            String    @id @default(cuid())
+  status        String    @default("PENDING") // PENDING, APPROVED, ACTIVE, COMPLETED, REJECTED
+  topic         String?
+  nextSessionAt DateTime?
+  sessionCount  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  menteeId      String
+  mentee        User      @relation("Mentee", fields: [menteeId], references: [id])
+
+  mentorId      String
+  mentor        User      @relation("Mentor", fields: [mentorId], references: [id])
+}
+
+// ── ACTIVITY LOG ─────────────────────────────────
+model ActivityLog {
+  id            String    @id @default(cuid())
+  action        String    // PROJECT_SUBMIT, PROJECT_APPROVE, LOGIN, LIKE, etc.
+  details       String?   // JSON string with extra data
+  severity      String    @default("INFO") // INFO, WARNING, ERROR
+  createdAt     DateTime  @default(now())
+
+  userId        String?
+  user          User?      @relation(fields: [userId], references: [id])
+
+  projectId     String?
+  project       Project?  @relation(fields: [projectId], references: [id])
+}
+
+// ── SYSTEM SETTINGS (key-value store) ────────────
+model SystemSetting {
+  id            String    @id @default(cuid())
+  key           String    @unique
+  value         String?
+  category      String?
+  updatedAt     DateTime  @updatedAt
+}
+
+// ── ANNOUNCEMENTS ────────────────────────────────
+model Announcement {
+  id            String    @id @default(cuid())
+  title         String
+  content       String
+  targetRole    String    @default("ALL") // ALL, STUDENT, FACULTY, ADMIN
+  priority      String    @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  isPinned      Boolean   @default(false)
+  isActive      Boolean   @default(true)
+  viewCount     Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  createdById   String?
+}
+
+// ── EMAIL TEMPLATES ──────────────────────────────
+model EmailTemplate {
+  id            String    @id @default(cuid())
+  name          String    @unique
+  subject       String
+  body          String
+  variables     String?   // JSON array of variable names
+  trigger       String    // WELCOME, PROJECT_APPROVED, etc.
+  updatedAt     DateTime  @updatedAt
 }

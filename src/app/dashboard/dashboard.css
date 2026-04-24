@@ -1,0 +1,139 @@
+/* ── Institutional Student Portal — Premium Design System ── */
+.ds-root {
+  background: var(--ph-ink);
+  color: var(--ph-text);
+  min-height: 100vh;
+  font-family: 'DM Sans', sans-serif;
+}
+
+/* ── Common Layout ── */
+.ds-main {
+  margin-left: var(--sw);
+  padding-top: var(--nh);
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+.ds-container {
+  padding: 1.8rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  animation: dsIn .4s ease;
+}
+
+@keyframes dsIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── Page Headers ── */
+.ds-ph { margin-bottom: 2rem; }
+.ds-bc { display: flex; align-items: center; gap: .5rem; font-size: .75rem; color: var(--ph-dim); margin-bottom: .6rem; }
+.ds-bc span { color: var(--ph-sky3); }
+.ds-title { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800; color: #fff; }
+.ds-subtitle { color: var(--ph-muted); font-size: .9rem; margin-top: .2rem; }
+
+/* ── Cards & Grids ── */
+.ds-card {
+  background: var(--ph-card);
+  border: 1px solid var(--ph-border);
+  border-radius: 16px;
+  padding: 1.5rem;
+  backdrop-filter: blur(12px);
+  transition: all .3s ease;
+}
+
+.ds-card-hover:hover {
+  border-color: rgba(255,255,255,0.12);
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -15px rgba(0,0,0,0.4);
+}
+
+.ds-grid { display: grid; gap: 1.5rem; }
+.ds-grid-12 { display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.5rem; }
+
+/* ── Buttons ── */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem 1.4rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: .9rem;
+  transition: all .2s;
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.ds-btn-p {
+  background: linear-gradient(135deg, var(--ph-sky), var(--ph-glow));
+  color: #fff;
+}
+
+.ds-btn-p:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(99,102,241,0.4); }
+
+.ds-btn-s {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--ph-border);
+  color: #fff;
+}
+
+/* ── Stat Components ── */
+.ds-stat {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+
+.ds-stat-label { font-size: .7rem; font-weight: 800; color: var(--ph-dim); text-transform: uppercase; letter-spacing: .08em; }
+.ds-stat-val { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; color: #fff; line-height: 1; }
+
+/* ── Forms ── */
+.ds-input {
+  width: 100%;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--ph-border);
+  border-radius: 12px;
+  padding: .75rem 1rem;
+  color: #fff;
+  font-family: inherit;
+  outline: none;
+  transition: border-color .2s;
+}
+
+.ds-input:focus { border-color: var(--ph-sky3); background: rgba(255,255,255,0.06); }
+
+/* ── Tracker ── */
+.ds-tracker { display: flex; align-items: center; justify-content: space-between; position: relative; padding: 1rem 0; }
+.ds-tracker::before { content:''; position:absolute; top:50%; left:0; right:0; height:2px; background:var(--ph-border); z-index:0; transform:translateY(-50%); }
+.ds-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: .5rem; background: var(--ph-ink2); padding: 0 .5rem; }
+.ds-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ph-ink4); border: 2px solid var(--ph-border); transition: all .3s; }
+.ds-step.active .ds-dot { background: var(--ph-sky); border-color: var(--ph-sky3); box-shadow: 0 0 10px var(--ph-sky); }
+.ds-step.complete .ds-dot { background: var(--ph-accent); border-color: var(--ph-accent); }
+.ds-step-label { font-size: .65rem; font-weight: 700; color: var(--ph-dim); text-transform: uppercase; }
+
+/* ── Section Dividers ── */
+.ds-section-title {
+  font-size: .7rem;
+  font-weight: 800;
+  color: var(--ph-dim);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  margin-bottom: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+
+.ds-section-title lucide { stroke: var(--ph-sky3); }
+
+/* ── Responsive ── */
+@media (max-width: 1024px) {
+  .ds-grid-12 > div { grid-column: span 12 !important; }
+}
+
+@media (max-width: 768px) {
+  .ds-ph { margin-bottom: 1.5rem; }
+  .ds-title { font-size: 1.5rem; }
+}

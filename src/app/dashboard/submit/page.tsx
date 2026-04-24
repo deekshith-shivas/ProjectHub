@@ -1,713 +1,379 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  UploadCloud,
-  ArrowLeft,
-  ArrowRight,
-  Save,
-  Send,
-  Loader2,
-  FileText,
-  Users,
-  Link2,
   Plus,
-  X,
-  Briefcase,
-  GraduationCap,
+  FileText,
+  Send,
+  Save,
+  ChevronRight,
+  ChevronLeft,
   Code2,
-  BookOpen,
+  Rocket,
+  Layers,
+  Search,
+  CheckCircle2,
+  Trash2,
+  Edit3,
+  Upload,
+  Globe,
+  Github,
+  AlertCircle,
+  Archive,
+  Terminal,
+  Cpu
 } from "lucide-react";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 
 const steps = [
-  { label: "Project Info", icon: FileText },
-  { label: "Team Details", icon: Users },
-  { label: "Resources", icon: Link2 },
+  { id: 1, title: "Architecture", desc: "Core Identifiers", icon: Layers },
+  { id: 2, title: "Technological Matrix", desc: "Stack & Logic", icon: Cpu },
+  { id: 3, title: "Asset Deployment", desc: "Source & Media", icon: Archive },
+  { id: 4, title: "Final Review", desc: "Institutional Launch", icon: Rocket }
 ];
-
-const departments = ["BCA", "BSc CS", "BSc IT", "MCA", "BE CS", "BE IT", "MBA Tech", "Other"];
-const semesters = ["1st Semester", "2nd Semester", "3rd Semester", "4th Semester", "5th Semester", "6th Semester", "7th Semester", "8th Semester"];
-const categories = ["Web Application", "Mobile App", "AI/ML", "IoT", "Blockchain", "Data Science", "Cloud Computing", "Cybersecurity", "Game Development", "Other"];
-const projectTypes = ["Individual", "Team", "Research", "Industry-Sponsored", "Hackathon"];
 
 export default function SubmitProjectPage() {
   const router = useRouter();
-  const [currentStep, setCurrentStep] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [activeTab, setActiveTab] = useState<"create" | "drafts">("create");
+  const [currentStep, setCurrentStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [drafts, setDrafts] = useState<any[]>([]);
 
-  // Step 1: Project Info
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [techStackInput, setTechStackInput] = useState("");
-  const [techStack, setTechStack] = useState<string[]>([]);
-  const [department, setDepartment] = useState("BCA");
-  const [semester, setSemester] = useState("3rd Semester");
-  const [category, setCategory] = useState("Web Application");
-  const [facultyGuide, setFacultyGuide] = useState("");
-  const [projectType, setProjectType] = useState("Individual");
+  // Form State
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    techStack: [] as string[],
+    githubUrl: "",
+    liveUrl: ""
+  });
+  const [newTag, setNewTag] = useState("");
 
-  // Step 2: Team Details
-  const [teamName, setTeamName] = useState("");
-  const [teamLeader, setTeamLeader] = useState("");
-  const [teamMembers, setTeamMembers] = useState<{ name: string; email: string }[]>([
-    { name: "", email: "" },
-  ]);
+  const fetchDrafts = useCallback(async () => {
+    try {
+      const res = await fetch("/api/projects");
+      if (res.ok) {
+        const data = await res.json();
+        setDrafts(data.filter((p: any) => p.status.toLowerCase() === 'draft'));
+      }
+    } catch { }
+  }, []);
 
-  // Step 3: Resources
-  const [githubUrl, setGithubUrl] = useState("");
-  const [liveUrl, setLiveUrl] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-  const [dragOver, setDragOver] = useState(false);
+  useEffect(() => {
+    if (activeTab === "drafts") fetchDrafts();
+  }, [activeTab, fetchDrafts]);
 
-  const addTechStack = useCallback(() => {
-    const trimmed = techStackInput.trim();
-    if (trimmed && !techStack.includes(trimmed)) {
-      setTechStack((prev) => [...prev, trimmed]);
-      setTechStackInput("");
+  const addTag = () => {
+    if (newTag && !form.techStack.includes(newTag)) {
+      setForm({ ...form, techStack: [...form.techStack, newTag] });
+      setNewTag("");
     }
-  }, [techStackInput, techStack]);
+  };
 
-  const removeTechStack = useCallback((index: number) => {
-    setTechStack((prev) => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const addTeamMember = useCallback(() => {
-    setTeamMembers((prev) => [...prev, { name: "", email: "" }]);
-  }, []);
-
-  const removeTeamMember = useCallback((index: number) => {
-    setTeamMembers((prev) => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const updateTeamMember = useCallback(
-    (index: number, field: "name" | "email", value: string) => {
-      setTeamMembers((prev) =>
-        prev.map((m, i) => (i === index ? { ...m, [field]: value } : m))
-      );
-    },
-    []
-  );
-
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      setDragOver(false);
-      const droppedFiles = Array.from(e.dataTransfer.files);
-      setFiles((prev) => [...prev, ...droppedFiles]);
-    },
-    []
-  );
-
-  const removeFile = useCallback((index: number) => {
-    setFiles((prev) => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const handleSaveDraft = useCallback(async () => {
-    if (!title.trim()) {
-      setError("Project title is required");
-      return;
-    }
-    setSaving(true);
-    setError("");
+  const handleAction = async (isFinal: boolean) => {
+    if (!form.title) return toast.error("System title is required for deployment");
+    setLoading(true);
     try {
       const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: title.trim(),
-          description,
-          techStack: JSON.stringify(techStack),
-          githubUrl,
-          liveUrl,
-          tags: JSON.stringify([category]),
-          status: "draft",
-        }),
+          ...form,
+          techStack: JSON.stringify(form.techStack),
+          status: isFinal ? "Submitted" : "Draft"
+        })
       });
       if (res.ok) {
+        toast.success(isFinal ? "Institutional launch sequence initiated" : "Structural draft preserved");
         router.push("/dashboard/projects");
-      } else {
-        const data = await res.json();
-        setError(data.error || "Failed to save draft");
       }
     } catch {
-      setError("Something went wrong");
+      toast.error("Deployment failure: Check system logs");
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
-  }, [title, description, techStack, githubUrl, liveUrl, category, router]);
-
-  const handleSubmit = useCallback(async () => {
-    if (!title.trim()) {
-      setError("Project title is required");
-      return;
-    }
-    setSubmitting(true);
-    setError("");
-    try {
-      const res = await fetch("/api/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          description,
-          techStack: JSON.stringify(techStack),
-          githubUrl,
-          liveUrl,
-          tags: JSON.stringify([category, projectType]),
-          status: "submitted",
-        }),
-      });
-      if (res.ok) {
-        router.push("/dashboard/projects");
-      } else {
-        const data = await res.json();
-        setError(data.error || "Failed to submit project");
-      }
-    } catch {
-      setError("Something went wrong");
-    } finally {
-      setSubmitting(false);
-    }
-  }, [title, description, techStack, githubUrl, liveUrl, category, projectType, router]);
-
-  const canProceed = () => {
-    if (currentStep === 0) return title.trim().length > 0;
-    return true;
   };
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
-      {/* Page Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <h1 className="text-2xl font-bold text-white">Submit Project</h1>
-        <p className="text-sm text-white/40 mt-1">
-          Fill in the details below to submit your project for review
-        </p>
-      </motion.div>
-
-      {/* Step Indicator */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        className="glass-card rounded-2xl p-6"
-      >
-        <div className="flex items-center justify-between">
-          {steps.map((step, index) => {
-            const isActive = index === currentStep;
-            const isCompleted = index < currentStep;
-            return (
-              <div key={step.label} className="flex items-center flex-1 last:flex-initial">
-                <div className="flex flex-col items-center gap-2">
-                  <div
-                    className={`flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-300 ${
-                      isActive
-                        ? "bg-gradient-to-br from-violet-500 to-cyan-500 shadow-lg shadow-violet-500/25"
-                        : isCompleted
-                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                          : "bg-white/[0.04] text-white/30 border border-white/[0.08]"
-                    }`}
-                  >
-                    <step.icon className="w-5 h-5" />
-                  </div>
-                  <span
-                    className={`text-xs font-medium hidden sm:block ${
-                      isActive ? "text-violet-300" : isCompleted ? "text-emerald-400/80" : "text-white/30"
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                </div>
-                {index < steps.length - 1 && (
-                  <div className="flex-1 mx-3">
-                    <div
-                      className={`h-px transition-colors duration-300 ${
-                        isCompleted ? "bg-emerald-500/40" : "bg-white/[0.08]"
-                      }`}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
+    <div className="space-y-8 pb-12 text-slate-900">
+      {/* ── Header ── */}
+      <section className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black tracking-tight">Deployment Studio</h1>
+          <p className="text-slate-500 mt-1 font-medium">Initialize and transmit your project architecture to the review pipeline.</p>
         </div>
-      </motion.div>
-
-      {/* Error Alert */}
-      <AnimatePresence>
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="rounded-xl p-4 bg-red-500/10 border border-red-500/20 text-red-400 text-sm"
+        <div className="flex bg-slate-100 p-1 rounded-2xl">
+          <button
+            onClick={() => setActiveTab("create")}
+            className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${activeTab === "create" ? "bg-white text-blue-600 shadow-md" : "text-slate-500 hover:text-slate-900"}`}
           >
-            {error}
-          </motion.div>
-        )}
-      </AnimatePresence>
+            New Project
+          </button>
+          <button
+            onClick={() => setActiveTab("drafts")}
+            className={`px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${activeTab === "drafts" ? "bg-white text-blue-600 shadow-md" : "text-slate-500 hover:text-slate-900"}`}
+          >
+            Drafts ({drafts.length})
+          </button>
+        </div>
+      </section>
 
-      {/* Form Steps */}
       <AnimatePresence mode="wait">
-        {currentStep === 0 && (
+        {activeTab === "create" ? (
           <motion.div
-            key="step1"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
-            className="glass-card rounded-2xl p-6 space-y-5"
+            key="create"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="flex flex-col lg:flex-row gap-8"
           >
-            <h2 className="text-lg font-semibold text-white/90 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-violet-400" />
-              Project Information
-            </h2>
+            {/* ── Progress Sidebar ── */}
+            <aside className="w-full lg:w-80 space-y-4">
+               {steps.map((s) => (
+                 <div
+                   key={s.id}
+                   className={`p-6 rounded-[2rem] border transition-all flex items-center gap-4 relative overflow-hidden ${
+                     currentStep === s.id ? "bg-white border-blue-200 shadow-xl shadow-blue-600/5 ring-1 ring-blue-100" : "bg-white/50 border-slate-100"
+                   }`}
+                 >
+                   <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                     currentStep >= s.id ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" : "bg-slate-100 text-slate-400"
+                   }`}>
+                      {currentStep > s.id ? <CheckCircle2 className="w-6 h-6" /> : <s.icon className="w-6 h-6" />}
+                   </div>
+                   <div>
+                      <div className="text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none mb-1">Phase 0{s.id}</div>
+                      <div className={`font-black tracking-tight ${currentStep === s.id ? "text-slate-900" : "text-slate-400 font-bold"}`}>{s.title}</div>
+                   </div>
+                   {currentStep === s.id && <motion.div layoutId="activeStep" className="absolute left-0 top-1/4 bottom-1/4 w-1 bg-blue-600 rounded-full" />}
+                 </div>
+               ))}
 
-            {/* Title */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                Project Title <span className="text-red-400">*</span>
-              </label>
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Smart Campus Navigation System"
-                className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
-              />
-            </div>
+               <div className="p-8 bg-slate-900 rounded-[2.5rem] text-white overflow-hidden relative group mt-8">
+                  <div className="relative z-10">
+                     <h4 className="text-lg font-black italic mb-2 tracking-tight">Institutional Guideline</h4>
+                     <p className="text-xs text-slate-400 font-medium leading-relaxed uppercase tracking-wide">Ensure your technological matrix aligns with BCA department standards before final transmission.</p>
+                  </div>
+                  <Terminal className="absolute -bottom-8 -right-8 w-32 h-32 opacity-10 group-hover:scale-110 transition-transform" />
+               </div>
+            </aside>
 
-            {/* Description */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                Description
-              </label>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe your project, its purpose, features, and impact..."
-                rows={4}
-                className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200 resize-none"
-              />
-            </div>
+            {/* ── Main Studio ── */}
+            <main className="flex-1 bg-white border border-slate-200 rounded-[2.5rem] shadow-2xl shadow-slate-200/50 flex flex-col overflow-hidden min-h-[600px]">
+               <div className="p-8 md:p-12 flex-1">
+                  <AnimatePresence mode="wait">
+                     {currentStep === 1 && (
+                       <motion.div key="s1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-10">
+                          <div>
+                             <h3 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                                <Layers className="w-6 h-6 text-blue-600" /> Core Architecture
+                             </h3>
+                             <p className="text-slate-500 text-sm font-medium mt-1 uppercase tracking-widest">Define the unique identifiers for your innovation.</p>
+                          </div>
 
-            {/* Tech Stack */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                Tech Stack
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={techStackInput}
-                  onChange={(e) => setTechStackInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addTechStack();
-                    }
-                  }}
-                  placeholder="Type a technology and press Enter"
-                  className="flex-1 px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
-                />
-                <button
-                  type="button"
-                  onClick={addTechStack}
-                  className="px-4 py-3 rounded-xl text-sm font-medium text-white bg-violet-500/20 border border-violet-500/30 hover:bg-violet-500/30 transition-all"
-                >
-                  Add
-                </button>
-              </div>
-              {techStack.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {techStack.map((tech, i) => (
-                    <span
-                      key={i}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-violet-500/10 text-violet-300 border border-violet-500/20"
-                    >
-                      <Code2 className="w-3 h-3" />
-                      {tech}
-                      <button onClick={() => removeTechStack(i)} className="hover:text-red-400 transition-colors">
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
+                          <div className="space-y-8">
+                             <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">System Title</label>
+                                <input 
+                                  className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-medium focus:ring-2 ring-blue-500 transition-all" 
+                                  placeholder="Neural Nexus AI v1.0"
+                                  value={form.title}
+                                  onChange={e => setForm({...form, title: e.target.value})}
+                                />
+                             </div>
+                             <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Structural Abstract</label>
+                                <textarea 
+                                  className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-medium focus:ring-2 ring-blue-500 transition-all min-h-[200px]" 
+                                  placeholder="Deep-dive into the objectives, architecture, and expected impact of this deployment..."
+                                  value={form.description}
+                                  onChange={e => setForm({...form, description: e.target.value})}
+                                />
+                             </div>
+                          </div>
+                       </motion.div>
+                     )}
 
-            {/* Row: Department + Semester */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-white/60 mb-1.5">
-                  Department
-                </label>
-                <select
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl text-sm text-white/80 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/10 transition-all duration-200 appearance-none"
-                >
-                  {departments.map((d) => (
-                    <option key={d} value={d} className="bg-[#0a0a1a] text-white">
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-white/60 mb-1.5">
-                  Semester
-                </label>
-                <select
-                  value={semester}
-                  onChange={(e) => setSemester(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl text-sm text-white/80 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/10 transition-all duration-200 appearance-none"
-                >
-                  {semesters.map((s) => (
-                    <option key={s} value={s} className="bg-[#0a0a1a] text-white">
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+                     {currentStep === 2 && (
+                       <motion.div key="s2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-10">
+                          <div>
+                             <h3 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                                <Cpu className="w-6 h-6 text-blue-600" /> Technological Matrix
+                             </h3>
+                             <p className="text-slate-500 text-sm font-medium mt-1 uppercase tracking-widest">Register the libraries and engines powering this project.</p>
+                          </div>
 
-            {/* Row: Category + Project Type */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-white/60 mb-1.5">
-                  Category
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl text-sm text-white/80 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/10 transition-all duration-200 appearance-none"
-                >
-                  {categories.map((c) => (
-                    <option key={c} value={c} className="bg-[#0a0a1a] text-white">
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-white/60 mb-1.5">
-                  Project Type
-                </label>
-                <select
-                  value={projectType}
-                  onChange={(e) => setProjectType(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl text-sm text-white/80 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/10 transition-all duration-200 appearance-none"
-                >
-                  {projectTypes.map((t) => (
-                    <option key={t} value={t} className="bg-[#0a0a1a] text-white">
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+                          <div className="space-y-6">
+                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Integrated Logic Packs</label>
+                             <div className="flex gap-2">
+                                <input 
+                                  className="flex-1 bg-slate-50 border-none rounded-2xl p-4 text-sm font-medium focus:ring-2 ring-blue-500" 
+                                  placeholder="Next.js, Tailwind, Prism..." 
+                                  value={newTag}
+                                  onChange={e => setNewTag(e.target.value)}
+                                  onKeyDown={e => e.key === 'Enter' && addTag()}
+                                />
+                                <button onClick={addTag} className="px-8 bg-slate-900 text-white rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all shadow-lg active:scale-95">Register</button>
+                             </div>
+                             
+                             <div className="flex flex-wrap gap-3 mt-4">
+                                {form.techStack.length > 0 ? (
+                                  form.techStack.map(tag => (
+                                    <span key={tag} className="px-5 py-2.5 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 group">
+                                       {tag}
+                                       <button onClick={() => setForm({...form, techStack: form.techStack.filter(t => t !== tag)})} className="hover:text-red-500 transition-colors">
+                                          <Plus className="w-3 h-3 rotate-45 transform" />
+                                       </button>
+                                    </span>
+                                  ))
+                                ) : (
+                                  <div className="p-8 w-full border border-dashed border-slate-200 rounded-2xl text-center text-slate-400 text-xs font-medium uppercase tracking-widest">
+                                     Matrix currently empty. Add parameters above.
+                                  </div>
+                                )}
+                             </div>
+                          </div>
+                       </motion.div>
+                     )}
 
-            {/* Faculty Guide */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                Faculty Guide
-              </label>
-              <input
-                type="text"
-                value={facultyGuide}
-                onChange={(e) => setFacultyGuide(e.target.value)}
-                placeholder="e.g., Dr. Priya Sharma"
-                className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
-              />
-            </div>
-          </motion.div>
-        )}
+                     {currentStep === 3 && (
+                       <motion.div key="s3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-10">
+                          <div>
+                             <h3 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                                <Archive className="w-6 h-6 text-blue-600" /> Asset Hub
+                             </h3>
+                             <p className="text-slate-500 text-sm font-medium mt-1 uppercase tracking-widest">Provide the endpoints for source code and live verification.</p>
+                          </div>
 
-        {currentStep === 1 && (
-          <motion.div
-            key="step2"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
-            className="glass-card rounded-2xl p-6 space-y-5"
-          >
-            <h2 className="text-lg font-semibold text-white/90 flex items-center gap-2">
-              <Users className="w-5 h-5 text-violet-400" />
-              Team Details
-            </h2>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                             <div className="space-y-4">
+                                <div className="flex items-center gap-2 text-slate-900 font-bold">
+                                   <Github className="w-4 h-4" /> <span>Source Repository</span>
+                                </div>
+                                <input 
+                                  className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-medium focus:ring-2 ring-blue-500 transition-all italic" 
+                                  placeholder="https://github.com/identity/nexus"
+                                  value={form.githubUrl}
+                                  onChange={e => setForm({...form, githubUrl: e.target.value})}
+                                />
+                             </div>
+                             <div className="space-y-4">
+                                <div className="flex items-center gap-2 text-slate-900 font-bold">
+                                   <Globe className="w-4 h-4" /> <span>Production URI</span>
+                                </div>
+                                <input 
+                                  className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-medium focus:ring-2 ring-blue-500 transition-all italic" 
+                                  placeholder="https://nexus-deploy.vercel.app"
+                                  value={form.liveUrl}
+                                  onChange={e => setForm({...form, liveUrl: e.target.value})}
+                                />
+                             </div>
+                          </div>
 
-            {/* Team Name */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                Team Name
-              </label>
-              <input
-                type="text"
-                value={teamName}
-                onChange={(e) => setTeamName(e.target.value)}
-                placeholder="e.g., CodeCrafters"
-                className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
-              />
-            </div>
+                          <div className="p-10 border border-dashed border-blue-200 bg-blue-50/20 rounded-[2rem] text-center group cursor-pointer hover:bg-blue-50 transition-all">
+                             <div className="w-16 h-16 rounded-3xl bg-blue-100 flex items-center justify-center text-blue-600 mx-auto mb-4 group-hover:scale-110 transition-transform">
+                                <Upload className="w-8 h-8" />
+                             </div>
+                             <h4 className="font-black text-slate-900 mb-1">Visual Documentation</h4>
+                             <p className="text-xs text-slate-400 font-black uppercase tracking-widest">Drag & Drop architectural screenshots</p>
+                          </div>
+                       </motion.div>
+                     )}
 
-            {/* Team Leader */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                Team Leader
-              </label>
-              <input
-                type="text"
-                value={teamLeader}
-                onChange={(e) => setTeamLeader(e.target.value)}
-                placeholder="e.g., Arjun Sharma"
-                className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
-              />
-            </div>
+                     {currentStep === 4 && (
+                       <motion.div key="s4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-10">
+                          <div className="text-center">
+                             <div className="w-20 h-20 rounded-[2rem] bg-blue-600 text-white flex items-center justify-center mx-auto mb-6 shadow-2xl shadow-blue-600/40">
+                                <Rocket className="w-10 h-10" />
+                             </div>
+                             <h3 className="text-3xl font-black text-slate-900 tracking-tight">Deployment Ready</h3>
+                             <p className="text-slate-500 font-medium mt-2 uppercase tracking-widest">Review your parameters before institutional broadcast.</p>
+                          </div>
 
-            {/* Team Members */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-sm font-medium text-white/60">
-                  Team Members
-                </label>
-                <button
-                  type="button"
-                  onClick={addTeamMember}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-violet-300 hover:text-violet-200 bg-violet-500/10 border border-violet-500/20 hover:bg-violet-500/15 transition-all"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Member
-                </button>
-              </div>
-              <div className="space-y-3">
-                {teamMembers.map((member, index) => (
-                  <motion.div
-                    key={index}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.2, delay: index * 0.05 }}
-                    className="flex items-center gap-2"
+                          <div className="bg-slate-50 rounded-[2rem] p-8 space-y-6">
+                             <div className="grid grid-cols-2 gap-8 border-b border-slate-200 pb-6">
+                                <div>
+                                   <div className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Architecture</div>
+                                   <div className="font-black text-slate-900">{form.title || "Untitled Blueprint"}</div>
+                                </div>
+                                <div>
+                                   <div className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Matrix Status</div>
+                                   <div className="font-black text-emerald-600">{form.techStack.length} Modules Registered</div>
+                                </div>
+                             </div>
+                             <div className="flex items-center gap-3">
+                                <AlertCircle className="w-4 h-4 text-amber-500" />
+                                <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest">Transmitting this deployment will lock edits during the review cycle.</p>
+                             </div>
+                          </div>
+                       </motion.div>
+                     )}
+                  </AnimatePresence>
+               </div>
+
+               <div className="p-8 md:p-12 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                  <button
+                    disabled={currentStep === 1}
+                    onClick={() => setCurrentStep(prev => prev - 1)}
+                    className="flex items-center gap-2 text-slate-400 hover:text-slate-900 font-black text-xs uppercase tracking-widest transition-all disabled:opacity-0"
                   >
-                    <span className="text-xs text-white/20 w-6 text-center shrink-0">
-                      {index + 1}
-                    </span>
-                    <input
-                      type="text"
-                      value={member.name}
-                      onChange={(e) => updateTeamMember(index, "name", e.target.value)}
-                      placeholder="Name"
-                      className="flex-1 px-3 py-2.5 rounded-lg text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 transition-all"
-                    />
-                    <input
-                      type="email"
-                      value={member.email}
-                      onChange={(e) => updateTeamMember(index, "email", e.target.value)}
-                      placeholder="Email"
-                      className="flex-1 px-3 py-2.5 rounded-lg text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 transition-all"
-                    />
-                    {teamMembers.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeTeamMember(index)}
-                        className="flex items-center justify-center w-9 h-9 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-all shrink-0"
-                      >
-                        <X className="w-4 h-4" />
+                    <ChevronLeft className="w-4 h-4" /> Structural Recall
+                  </button>
+                  <div className="flex gap-4">
+                    <button onClick={() => handleAction(false)} className="px-6 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-100 transition-all shadow-sm">
+                       Draft Archive
+                    </button>
+                    {currentStep === 4 ? (
+                      <button onClick={() => handleAction(true)} disabled={loading} className="px-10 py-3 bg-blue-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-blue-700 transition-all shadow-xl shadow-blue-600/30 active:scale-95">
+                        {loading ? "Deploying..." : "Initiate Launch"}
+                      </button>
+                    ) : (
+                      <button onClick={() => setCurrentStep(prev => prev + 1)} className="px-10 py-3 bg-slate-900 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all shadow-xl active:scale-95">
+                        Continue Phase <ChevronRight className="w-4 h-4" />
                       </button>
                     )}
-                  </motion.div>
-                ))}
-              </div>
-            </div>
+                  </div>
+               </div>
+            </main>
           </motion.div>
-        )}
-
-        {currentStep === 2 && (
+        ) : (
           <motion.div
-            key="step3"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
-            className="glass-card rounded-2xl p-6 space-y-5"
+            key="drafts"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
-            <h2 className="text-lg font-semibold text-white/90 flex items-center gap-2">
-              <Link2 className="w-5 h-5 text-violet-400" />
-              Resources & Links
-            </h2>
-
-            {/* GitHub URL */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                GitHub Repository URL
-              </label>
-              <input
-                type="url"
-                value={githubUrl}
-                onChange={(e) => setGithubUrl(e.target.value)}
-                placeholder="https://github.com/username/project"
-                className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
-              />
-            </div>
-
-            {/* Live Demo URL */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                Live Demo URL
-              </label>
-              <input
-                type="url"
-                value={liveUrl}
-                onChange={(e) => setLiveUrl(e.target.value)}
-                placeholder="https://your-project.vercel.app"
-                className="w-full px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.04] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.06] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200"
-              />
-            </div>
-
-            {/* File Upload Zone */}
-            <div>
-              <label className="block text-sm font-medium text-white/60 mb-1.5">
-                Upload Files
-              </label>
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={handleDrop}
-                className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-all duration-200 ${
-                  dragOver
-                    ? "border-violet-500/50 bg-violet-500/[0.06]"
-                    : "border-white/[0.1] bg-white/[0.02] hover:border-white/[0.2] hover:bg-white/[0.04]"
-                }`}
-              >
-                <UploadCloud className="w-10 h-10 text-white/20 mx-auto mb-3" />
-                <p className="text-sm text-white/40 mb-1">
-                  Drag & drop files here, or{" "}
-                  <label className="text-violet-400 hover:text-violet-300 cursor-pointer">
-                    browse
-                    <input
-                      type="file"
-                      multiple
-                      onChange={(e) => {
-                        const selectedFiles = Array.from(e.target.files || []);
-                        setFiles((prev) => [...prev, ...selectedFiles]);
-                      }}
-                      className="hidden"
-                    />
-                  </label>
-                </p>
-                <p className="text-xs text-white/20">
-                  PDF, DOCX, ZIP, PNG, JPG up to 10MB each
-                </p>
+            {drafts.length === 0 ? (
+              <div className="col-span-full py-32 text-center bg-white border border-slate-200 border-dashed rounded-[3rem]">
+                <FileText className="w-16 h-16 text-slate-100 mx-auto mb-6" />
+                <h4 className="text-xl font-black text-slate-300">Archive repository empty.</h4>
+                <button onClick={() => setActiveTab("create")} className="mt-6 px-10 py-3 bg-blue-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-blue-700 transition-all shadow-xl shadow-blue-600/30">Initialize Project</button>
               </div>
-
-              {/* File List */}
-              {files.length > 0 && (
-                <div className="mt-3 space-y-2">
-                  {files.map((file, index) => (
-                    <div
-                      key={`${file.name}-${index}`}
-                      className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-white/[0.03] border border-white/[0.06]"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <FileText className="w-4 h-4 text-violet-400 shrink-0" />
-                        <span className="text-xs text-white/60 truncate">{file.name}</span>
-                        <span className="text-[10px] text-white/25 shrink-0">
-                          {(file.size / 1024).toFixed(1)} KB
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => removeFile(index)}
-                        className="text-white/30 hover:text-red-400 transition-colors shrink-0"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
+            ) : (
+              drafts.map((d) => (
+                <div key={d.id} className="bg-white border border-slate-200 rounded-[2.5rem] p-8 hover:shadow-2xl transition-all group overflow-hidden relative">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center mb-6">
+                    <Save className="w-5 h-5" />
+                  </div>
+                  <h4 className="text-xl font-black text-slate-900 truncate mb-2">{d.title}</h4>
+                  <p className="text-xs text-slate-500 font-medium line-clamp-2 mb-8 leading-relaxed uppercase tracking-tight">{d.description}</p>
+                  <div className="flex gap-2">
+                    <button className="flex-1 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 transition-all flex items-center justify-center gap-2 italic">
+                       Restore Logic <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button className="p-3 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 transition-all">
+                       <Trash2 className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
-              )}
-            </div>
+              ))
+            )}
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Navigation Buttons */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.2 }}
-        className="flex items-center justify-between"
-      >
-        <div>
-          {currentStep > 0 ? (
-            <button
-              onClick={() => setCurrentStep((prev) => prev - 1)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white/60 hover:text-white/80 bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.15] transition-all duration-200"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Previous
-            </button>
-          ) : (
-            <button
-              onClick={handleSaveDraft}
-              disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white/60 hover:text-white/80 bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.15] transition-all duration-200 disabled:opacity-50"
-            >
-              {saving ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              Save Draft
-            </button>
-          )}
-        </div>
-
-        {currentStep < steps.length - 1 ? (
-          <button
-            onClick={() => canProceed() && setCurrentStep((prev) => prev + 1)}
-            disabled={!canProceed()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/20 hover:shadow-violet-500/30 transition-shadow duration-300 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Next Step
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        ) : (
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleSaveDraft}
-              disabled={saving || submitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white/60 hover:text-white/80 bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.15] transition-all duration-200 disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              Save Draft
-            </button>
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/20 hover:shadow-violet-500/30 transition-shadow duration-300 disabled:opacity-50"
-            >
-              {submitting ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-              Submit Project
-            </button>
-          </div>
-        )}
-      </motion.div>
     </div>
   );
 }

@@ -1,69 +1,65 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 
 export async function GET() {
   try {
-    const currentStudent = await db.student.findFirst();
-    if (!currentStudent) {
-      return NextResponse.json({ error: "No student found" }, { status: 404 });
+    const { userId } = await getSession();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const projects = await db.project.findMany({
-      where: { studentId: currentStudent.id },
-      orderBy: { createdAt: "desc" },
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      include: {
+        projects: {
+          orderBy: { createdAt: "desc" },
+          take: 5
+        },
+        notifications: {
+          orderBy: { createdAt: "desc" },
+          take: 5
+        }
+      }
     });
 
-    const totalProjects = projects.length;
-    const submitted = projects.filter((p) => p.status === "submitted").length;
-    const pending = projects.filter((p) => p.status === "draft").length;
-    const approved = projects.filter((p) => p.status === "approved").length;
-    const rejected = projects.filter((p) => p.status === "rejected").length;
-    const underReview = projects.filter((p) => p.status === "under_review").length;
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
 
-    const teamCount = await db.teamMember.count({
-      where: { studentId: currentStudent.id },
-    }) + await db.team.count({
-      where: { leaderId: currentStudent.id },
+    // Since we took 5 projects for recent projects list, we need raw aggregates for all projects
+    const totalProjects = await db.project.count({ where: { userId } });
+    const submitted = await db.project.count({ where: { userId, status: "SUBMITTED" } });
+    const draft = await db.project.count({ where: { userId, status: "DRAFT" } });
+    const approved = await db.project.count({ where: { userId, status: "APPROVED" } });
+    const rejected = await db.project.count({ where: { userId, status: "REJECTED" } });
+    const inReview = await db.project.count({ where: { userId, status: "IN_REVIEW" } });
+    const resubmitted = await db.project.count({ where: { userId, status: "RESUBMITTED" } });
+    
+    const pendingReview = submitted + inReview + resubmitted;
+
+    const likesAggr = await db.projectCounts.aggregate({
+      where: { project: { userId } },
+      _sum: { likeCount: true }
     });
+    const totalLikes = likesAggr._sum.likeCount || 0;
 
-    const recentProjects = projects.slice(0, 3).map((p) => ({
-      id: p.id,
-      title: p.title,
-      description: p.description,
-      status: p.status,
-      techStack: p.techStack,
-      createdAt: p.createdAt,
-      updatedAt: p.updatedAt,
-    }));
-
-    const smartInsights: string[] = [];
-    if (pending > 0) {
-      smartInsights.push(`You have ${pending} pending submission${pending > 1 ? "s" : ""} that need attention.`);
-    }
-    if (submitted > 0) {
-      smartInsights.push(`${submitted} project${submitted > 1 ? "s are" : " is"} submitted and awaiting review.`);
-    }
-    if (approved > 0) {
-      smartInsights.push(`${approved} of your project${approved > 1 ? "s have" : " has"} been approved!`);
-    }
-    if (rejected > 0) {
-      smartInsights.push(`${rejected} project${rejected > 1 ? "s were" : " was"} rejected — consider revising and resubmitting.`);
-    }
-    if (totalProjects === 0) {
-      smartInsights.push("You haven't created any projects yet. Start by adding your first project!");
-    }
+    // Profile Completion
+    const fields = [user.name, user.email, user.department, user.college, user.year, user.avatar, user.bio];
+    const filled = fields.filter(f => f && f.length > 0).length;
+    const profileCompletion = Math.round((filled / fields.length) * 100);
 
     return NextResponse.json({
       totalProjects,
       submitted,
-      pending,
+      draft,
+      pendingReview,
       approved,
       rejected,
-      underReview,
-      teamCount,
-      profileCompletion: currentStudent.profileCompleted,
-      recentProjects,
-      smartInsights,
+      totalLikes,
+      profileCompletion,
+      recentProjects: user.projects,
+      notifications: user.notifications,
     });
   } catch (error) {
     console.error("Dashboard error:", error);

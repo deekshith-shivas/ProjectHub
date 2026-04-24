@@ -5,28 +5,50 @@ const db = new PrismaClient();
 async function seed() {
   console.log("🌱 Seeding database...\n");
 
-  // Clear existing data (in correct order due to foreign keys)
-  console.log("Clearing existing data...");
-  await db.comment.deleteMany();
-  await db.like.deleteMany();
-  await db.bookmark.deleteMany();
-  await db.submission.deleteMany();
-  await db.teamMember.deleteMany();
-  await db.project.deleteMany();
-  await db.team.deleteMany();
-  await db.notification.deleteMany();
-  await db.announcement.deleteMany();
-  await db.student.deleteMany();
-  console.log("✓ Data cleared\n");
+  // We now use UPSERT logic to avoid wiping your registered account data.
+  // This ensures sample data exists without deleting your own work.
+  console.log("Ensuring essential sample data exists (using upsert)...");
+
+  // ─── Create Faculty & Admin ───
+  console.log("Creating Faculty & Admin...");
+  const faculty = await Promise.all([
+    db.faculty.upsert({
+      where: { email: "admin@vimtech.edu" },
+      update: {},
+      create: {
+        name: "Deekshith Reddy",
+        email: "admin@vimtech.edu",
+        password: "Admin@123",
+        department: "BCA",
+        specialization: "Principal / Administrator",
+        role: "admin",
+      }
+    }),
+    db.faculty.upsert({
+      where: { email: "faculty@vimtech.edu" },
+      update: {},
+      create: {
+        name: "Prof. Suresh M.",
+        email: "faculty@vimtech.edu",
+        password: "Faculty@123",
+        department: "BCA",                                                 
+        specialization: "Cloud Computing",
+        role: "reviewer",
+      }
+    }),
+  ]);
+  console.log(`✓ Created Admin and Faculty\n`);
 
   // ─── Create Students ───
   console.log("Creating students...");
   const students = await Promise.all([
-    db.student.create({
-      data: {
+    db.student.upsert({
+      where: { email: "arjun.sharma@vimtech.edu" },
+      update: {},
+      create: {
         name: "Arjun Sharma",
         email: "arjun.sharma@vimtech.edu",
-        usn: "1MS21CS012",
+        usn: "U11SC24S0012",
         department: "BCA",
         year: "2nd Year",
         semester: "3rd Semester",
@@ -38,11 +60,13 @@ async function seed() {
         profileCompleted: 85,
       },
     }),
-    db.student.create({
-      data: {
+    db.student.upsert({
+      where: { email: "priya.nair@vimtech.edu" },
+      update: {},
+      create: {
         name: "Priya Nair",
         email: "priya.nair@vimtech.edu",
-        usn: "1MS21CS003",
+        usn: "U11SC24S0003",
         department: "BCA",
         year: "2nd Year",
         semester: "3rd Semester",
@@ -53,11 +77,13 @@ async function seed() {
         profileCompleted: 90,
       },
     }),
-    db.student.create({
-      data: {
+    db.student.upsert({
+      where: { email: "rahul.verma@vimtech.edu" },
+      update: {},
+      create: {
         name: "Rahul Verma",
         email: "rahul.verma@vimtech.edu",
-        usn: "1MS21CS018",
+        usn: "U11SC24S0018",
         department: "BCA",
         year: "2nd Year",
         semester: "3rd Semester",
@@ -68,11 +94,13 @@ async function seed() {
         profileCompleted: 75,
       },
     }),
-    db.student.create({
-      data: {
+    db.student.upsert({
+      where: { email: "sneha.patel@vimtech.edu" },
+      update: {},
+      create: {
         name: "Sneha Patel",
         email: "sneha.patel@vimtech.edu",
-        usn: "1MS21CS007",
+        usn: "U11SC24S0007",
         department: "BCA",
         year: "2nd Year",
         semester: "3rd Semester",
@@ -83,11 +111,13 @@ async function seed() {
         profileCompleted: 70,
       },
     }),
-    db.student.create({
-      data: {
+    db.student.upsert({
+      where: { email: "vikram.singh@vimtech.edu" },
+      update: {},
+      create: {
         name: "Vikram Singh",
         email: "vikram.singh@vimtech.edu",
-        usn: "1MS21CS022",
+        usn: "U11SC24S0022",
         department: "BCA",
         year: "2nd Year",
         semester: "3rd Semester",
@@ -98,11 +128,13 @@ async function seed() {
         profileCompleted: 60,
       },
     }),
-    db.student.create({
-      data: {
+    db.student.upsert({
+      where: { email: "ananya.reddy@vimtech.edu" },
+      update: {},
+      create: {
         name: "Ananya Reddy",
         email: "ananya.reddy@vimtech.edu",
-        usn: "1MS21CS005",
+        usn: "U11SC24S0005",
         department: "BCA",
         year: "2nd Year",
         semester: "3rd Semester",
@@ -113,11 +145,13 @@ async function seed() {
         profileCompleted: 80,
       },
     }),
-    db.student.create({
-      data: {
+    db.student.upsert({
+      where: { email: "karthik.iyer@vimtech.edu" },
+      update: {},
+      create: {
         name: "Karthik Iyer",
         email: "karthik.iyer@vimtech.edu",
-        usn: "1MS21CS014",
+        usn: "U11SC24S0014",
         department: "BCA",
         year: "2nd Year",
         semester: "3rd Semester",
@@ -128,11 +162,13 @@ async function seed() {
         profileCompleted: 65,
       },
     }),
-    db.student.create({
-      data: {
+    db.student.upsert({
+      where: { email: "meera.joshi@vimtech.edu" },
+      update: {},
+      create: {
         name: "Meera Joshi",
         email: "meera.joshi@vimtech.edu",
-        usn: "1MS21CS009",
+        usn: "U11SC24S0009",
         department: "BCA",
         year: "2nd Year",
         semester: "3rd Semester",
@@ -381,7 +417,7 @@ async function seed() {
       projectId: projects[5].id,
       studentId: students[5].id,
       authorName: "Dr. Ramesh Kumar",
-      content: "Ananya, this is one of the best CNN projects I've seen from BCA students! The model architecture is well-designed and the mobile deployment is seamless. The accuracy on the test dataset is commendable.\n\nI'd recommend:\n1. Adding more disease categories\n2. Implementing a confidence threshold\n3. Creating a web dashboard for researchers\n\nThis could be published in a conference!",
+      content: "Ananya, this is one of the best projects I've seen from BCA students! The model architecture is well-designed and the mobile deployment is seamless. The accuracy on the test dataset is commendable.\n\nI'd recommend:\n1. Adding more disease categories\n2. Implementing a confidence threshold\n3. Creating a web dashboard for researchers\n\nThis could be published in a conference!",
       rating: 5,
       isFaculty: true,
     },

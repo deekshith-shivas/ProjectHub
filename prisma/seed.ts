@@ -1,292 +1,175 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from '@prisma/client'
 
-const db = new PrismaClient();
+const prisma = new PrismaClient()
 
-const techStacks = [
-  ["React", "Node.js", "MongoDB"],
-  ["Next.js", "TypeScript", "Tailwind CSS"],
-  ["Python", "Flask", "TensorFlow"],
-  ["Java", "Spring Boot", "MySQL"],
-  ["React Native", "Firebase"],
-  ["Vue.js", "Express", "PostgreSQL"],
-  ["MERN", "Socket.io", "Redis"],
-  ["HTML", "CSS", "JavaScript"],
-  ["PHP", "Laravel", "MySQL"],
-  ["Flutter", "Dart", "Firebase"],
-  ["Python", "Django", "PostgreSQL"],
-  ["React", "Express", "MongoDB", "Tailwind"],
-  ["Next.js", "Prisma", "tRPC"],
-  ["Swift", "UIKit", "CoreData"],
-  ["Kotlin", "Android SDK", "Room"],
-];
+async function main() {
+  console.log("Cleaning database...")
+  
+  // Wipe in reverse order of relations to avoid foreign key constraints
+  await prisma.activityLog.deleteMany({})
+  await prisma.notification.deleteMany({})
+  await prisma.peerReview.deleteMany({})
+  await prisma.feedback.deleteMany({})
+  await prisma.milestone.deleteMany({})
+  await prisma.like.deleteMany({})
+  await prisma.bookmark.deleteMany({})
+  await prisma.ideaVote.deleteMany({})
+  await prisma.comment.deleteMany({})
+  await prisma.idea.deleteMany({})
+  await prisma.userAchievement.deleteMany({})
+  await prisma.achievement.deleteMany({})
+  await prisma.leaderboard.deleteMany({})
+  await prisma.projectCounts.deleteMany({})
+  await prisma.project.deleteMany({})
+  await prisma.teamMember.deleteMany({})
+  await prisma.team.deleteMany({})
+  await prisma.userCounts.deleteMany({})
+  await prisma.user.deleteMany({})
 
-const tags = [
-  "AI", "Web", "ML", "Mobile", "Backend", "Frontend",
-  "Database", "Cloud", "IoT", "Blockchain", "DevOps",
-  "Full Stack", "API", "UI/UX", "Game Dev",
-];
+  console.log("Database wiped. Seeding new robust dataset...")
 
-const statuses = ["draft", "submitted", "under_review", "approved", "rejected"];
-const descriptions = [
-  "A comprehensive web application that streamlines academic project management for students and faculty.",
-  "An AI-powered chatbot that helps students with career guidance and interview preparation using NLP.",
-  "A real-time collaborative code editor with video calling and screen sharing for remote team projects.",
-  "An e-commerce platform with recommendation engine, payment integration, and admin dashboard.",
-  "A fitness tracking app with personalized workout plans, nutrition tracking, and social features.",
-  "A blockchain-based certificate verification system for academic institutions.",
-  "An IoT-based smart classroom monitoring system with temperature, attendance, and air quality tracking.",
-  "A social media analytics dashboard with sentiment analysis, trend detection, and competitor tracking.",
-  "A hospital management system with patient records, appointment scheduling, and billing.",
-  "A food delivery platform with real-time tracking, restaurant management, and rating system.",
-  "An inventory management system with barcode scanning, low-stock alerts, and reporting.",
-  "A learning management system with video courses, quizzes, progress tracking, and certificates.",
-  "A weather forecast application with location-based alerts, historical data, and beautiful visualizations.",
-  "A task management app with Kanban boards, calendar integration, and team collaboration features.",
-  "A portfolio website builder with customizable templates, analytics, and SEO optimization.",
-];
-
-async function seed() {
-  console.log("🌱 Seeding database...\n");
-
-  // Clean existing data
-  await db.like.deleteMany();
-  await db.bookmark.deleteMany();
-  await db.comment.deleteMany();
-  await db.notification.deleteMany();
-  await db.submission.deleteMany();
-  await db.teamMember.deleteMany();
-  await db.project.deleteMany();
-  await db.team.deleteMany();
-  await db.student.deleteMany();
-
-  // Create demo students (BCA Batch 2024-2027)
-  const students = [
-    { name: "Aarav Sharma", usn: "1CR24BCA001", email: "aarav@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["React", "Node.js", "MongoDB", "Tailwind CSS"]) },
-    { name: "Priya Patel", usn: "1CR24BCA002", email: "priya@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["Python", "Flask", "TensorFlow", "React"]) },
-    { name: "Rohit Kumar", usn: "1CR24BCA003", email: "rohit@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["Java", "Spring Boot", "MySQL", "Docker"]) },
-    { name: "Ananya Reddy", usn: "1CR24BCA004", email: "ananya@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["Next.js", "TypeScript", "Prisma", "PostgreSQL"]) },
-    { name: "Vikram Singh", usn: "1CR24BCA005", email: "vikram@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["Flutter", "Dart", "Firebase", "REST APIs"]) },
-    { name: "Sneha Gupta", usn: "1CR24BCA006", email: "sneha@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["Vue.js", "Express", "MongoDB", "Redis"]) },
-    { name: "Arjun Nair", usn: "1CR24BCA007", email: "arjun@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["MERN", "Socket.io", "AWS", "Docker"]) },
-    { name: "Divya Iyer", usn: "1CR24BCA008", email: "divya@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["PHP", "Laravel", "MySQL", "jQuery"]) },
-    { name: "Karthik Menon", usn: "1CR24BCA009", email: "karthik@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["React Native", "Firebase", "TypeScript"]) },
-    { name: "Meera Joshi", usn: "1CR24BCA010", email: "meera@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["Python", "Django", "PostgreSQL", "Docker"]) },
-    { name: "Rahul Deshmukh", usn: "1CR24BCA011", email: "rahul@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["Swift", "UIKit", "CoreData", "Firebase"]) },
-    { name: "Ishita Kapoor", usn: "1CR24BCA012", email: "ishita@vimtech.edu", department: "BCA", year: "2nd Year", skills: JSON.stringify(["Kotlin", "Android SDK", "Room", "Retrofit"]) },
+  // 1. Create Achievements
+  const achievements = [
+    { name: 'First Submission', description: 'Submitted your first project', icon: '🚀', conditionType: 'SUBMIT_PROJECT', conditionValue: 1, xpReward: 100, rarity: 'COMMON' },
+    { name: 'Top Innovator', description: 'Five approved projects', icon: '💎', conditionType: 'APPROVE_PROJECT', conditionValue: 5, xpReward: 500, rarity: 'RARE' },
+    { name: 'Feedback Guru', description: 'Given 5 peer reviews', icon: '🧠', conditionType: 'GIVE_REVIEW', conditionValue: 5, xpReward: 200, rarity: 'UNCOMMON' }
   ];
 
-  const createdStudents = [];
-  for (const s of students) {
-    const student = await db.student.create({
-      data: {
-        ...s,
-        profileCompleted: 75 + Math.floor(Math.random() * 25),
-        bio: `BCA student at Vimtech, passionate about building innovative applications. Currently in ${s.year}.`,
-        institution: "Vimtech",
-        batch: "2024-2027",
-        semester: "3rd Semester",
-        avatar: s.name.split(" ").map(n => n[0]).join(""),
-      },
-    });
-    createdStudents.push(student);
-    console.log(`  ✓ Created student: ${s.name} (${s.usn})`);
+  for (const ach of achievements) {
+    await prisma.achievement.create({ data: ach });
   }
 
-  // Create projects (each student has 1-3 projects)
-  let projectCount = 0;
-  for (let i = 0; i < createdStudents.length; i++) {
-    const numProjects = 1 + Math.floor(Math.random() * 3);
-    for (let j = 0; j < numProjects; j++) {
-      const tech = techStacks[Math.floor(Math.random() * techStacks.length)];
-      const projectTags = [];
-      const numTags = 2 + Math.floor(Math.random() * 3);
-      const shuffled = [...tags].sort(() => Math.random() - 0.5);
-      for (let t = 0; t < numTags; t++) projectTags.push(shuffled[t]);
+  // 2. Create Users
+  console.log("Creating Admin...")
+  const admin = await prisma.user.create({
+    data: { name: 'Admin', email: 'admin@vimtech.edu', password: 'admin123', role: 'ADMIN', avatar: '' }
+  })
 
-      const status = statuses[Math.floor(Math.random() * statuses.length)];
-      const views = Math.floor(Math.random() * 200);
-      const descIdx = Math.floor(Math.random() * descriptions.length);
-
-      await db.project.create({
-        data: {
-          title: `${["Smart", "AI-Powered", "Real-Time", "Cloud-Based", "Next-Gen", "Auto"][Math.floor(Math.random() * 6)]} ${["Academic", "Student", "Campus", "Learning", "Project", "College"][Math.floor(Math.random() * 6)]} ${["Manager", "Tracker", "Hub", "Portal", "Platform", "System"][Math.floor(Math.random() * 6)]}`,
-          description: descriptions[descIdx],
-          techStack: JSON.stringify(tech),
-          liveUrl: `https://project${projectCount + 1}.vercel.app`,
-          githubUrl: `https://github.com/${students[i].name.split(" ")[0].toLowerCase()}/project-${projectCount + 1}`,
-          tags: JSON.stringify(projectTags),
-          status,
-          views,
-          studentId: createdStudents[i].id,
-        },
-      });
-      projectCount++;
-    }
+  console.log("Creating Faculty...")
+  const facultyList = [
+    { name: 'Dr. Priya Mehta', email: 'mehta@vimtech.edu', password: 'faculty123', role: 'FACULTY', department: 'Computer Science' },
+    { name: 'Prof. Rajesh Kumar', email: 'kumar@vimtech.edu', password: 'faculty123', role: 'FACULTY', department: 'Computer Science' },
+    { name: 'Dr. Anita Desai', email: 'desai@vimtech.edu', password: 'faculty123', role: 'FACULTY', department: 'Information Technology' }
+  ];
+  
+  const facultyAccounts = [];
+  for (const f of facultyList) {
+    const act = await prisma.user.create({ data: f });
+    facultyAccounts.push(act);
   }
-  console.log(`\n  ✓ Created ${projectCount} projects\n`);
 
-  // Create likes (random)
-  const allProjects = await db.project.findMany();
-  let likeCount = 0;
-  for (let i = 1; i < createdStudents.length; i++) {
-    const shuffledProjects = [...allProjects].sort(() => Math.random() - 0.5);
-    const numLikes = Math.floor(Math.random() * Math.min(8, allProjects.length));
-    for (let j = 0; j < numLikes; j++) {
-      if (shuffledProjects[j].studentId !== createdStudents[i].id) {
-        try {
-          await db.like.create({
-            data: {
-              projectId: shuffledProjects[j].id,
-              studentId: createdStudents[i].id,
-            },
-          });
-          likeCount++;
-        } catch { /* unique constraint */ }
-      }
-    }
-  }
-  console.log(`  ✓ Created ${likeCount} likes\n`);
-
-  // Create bookmarks (random)
-  let bookmarkCount = 0;
-  for (let i = 1; i < createdStudents.length; i++) {
-    const shuffledProjects = [...allProjects].sort(() => Math.random() - 0.5);
-    const numBookmarks = Math.floor(Math.random() * Math.min(5, allProjects.length));
-    for (let j = 0; j < numBookmarks; j++) {
-      if (shuffledProjects[j].studentId !== createdStudents[i].id) {
-        try {
-          await db.bookmark.create({
-            data: {
-              projectId: shuffledProjects[j].id,
-              studentId: createdStudents[i].id,
-            },
-          });
-          bookmarkCount++;
-        } catch { /* unique constraint */ }
-      }
-    }
-  }
-  console.log(`  ✓ Created ${bookmarkCount} bookmarks\n`);
-
-  // Create submissions for some projects
-  const submittedProjects = allProjects.filter(
-    (p) => ["submitted", "under_review", "approved", "rejected"].includes(p.status)
-  );
-  for (const p of submittedProjects) {
-    await db.submission.create({
-      data: {
-        projectId: p.id,
-        status: p.status,
-        facultyFeedback:
-          p.status === "approved"
-            ? "Excellent work! The project demonstrates strong technical skills and creative thinking."
-            : p.status === "rejected"
-              ? "Please improve the UI and add more features before resubmitting."
-              : p.status === "under_review"
-                ? "Currently under review by the faculty committee."
-                : "",
-        submittedAt: new Date(Date.now() - Math.floor(Math.random() * 7 * 24 * 60 * 60 * 1000)),
-        reviewedAt: p.status === "approved" || p.status === "rejected"
-          ? new Date(Date.now() - Math.floor(Math.random() * 3 * 24 * 60 * 60 * 1000))
-          : null,
-      },
-    });
-  }
-  console.log(`  ✓ Created ${submittedProjects.length} submissions\n`);
-
-  // Create notifications
-  const notificationTypes = [
-    { title: "Project Approved", message: "Your project 'Smart Campus Hub' has been approved by faculty.", type: "success" },
-    { title: "New Team Invite", message: "Priya Patel has invited you to join 'AI Research Team'.", type: "info" },
-    { title: "Feedback Received", message: "Dr. Sharma left feedback on your 'E-Commerce Platform' project.", type: "feedback" },
-    { title: "Submission Reminder", message: "You have 2 projects due for submission this week.", type: "warning" },
-    { title: "Like on Project", message: "Rohit Kumar liked your 'Fitness Tracker App' project.", type: "like" },
-    { title: "Project Rejected", message: "Your project 'Chat App' needs improvements. Check faculty feedback.", type: "error" },
-    { title: "New Comment", message: "Ananya Reddy commented on your 'Weather App' project.", type: "comment" },
-    { title: "Welcome to ProjectHub", message: "Start by creating your first project and exploring batchmates' work!", type: "info" },
+  console.log("Creating Students...")
+  const studentList = [
+    { name: 'Rahul Sharma', email: 'rahul@student.edu', password: 'student123', role: 'STUDENT', department: 'Computer Science', year: '3rd Year' },
+    { name: 'Priya Patel', email: 'priya@student.edu', password: 'student123', role: 'STUDENT', department: 'Information Technology', year: '2nd Year' },
+    { name: 'Amit Singh', email: 'amit@student.edu', password: 'student123', role: 'STUDENT', department: 'BCA', year: '1st Year' },
+    { name: 'Neha Gupta', email: 'neha@student.edu', password: 'student123', role: 'STUDENT', department: 'BCA', year: '2nd Year' },
+    { name: 'Sanjay Reddy', email: 'sanjay@student.edu', password: 'student123', role: 'STUDENT', department: 'Computer Science', year: '4th Year' }
   ];
 
-  for (let i = 0; i < createdStudents.length; i++) {
-    const numNotifs = 3 + Math.floor(Math.random() * 5);
-    const shuffled = [...notificationTypes].sort(() => Math.random() - 0.5);
-    for (let j = 0; j < Math.min(numNotifs, shuffled.length); j++) {
-      await db.notification.create({
-        data: {
-          studentId: createdStudents[i].id,
-          ...shuffled[j],
-          isRead: Math.random() > 0.6,
-        },
-      });
-    }
+  const studentAccounts = [];
+  for (const s of studentList) {
+    const act = await prisma.user.create({ data: s });
+    await prisma.userCounts.create({ data: { userId: act.id } }); // Init counts
+    await prisma.leaderboard.create({ data: { userId: act.id, score: Math.floor(Math.random() * 500) } }); // Random score
+    studentAccounts.push(act);
   }
-  console.log(`  ✓ Created notifications for all students\n`);
 
-  // Create a team
-  const team = await db.team.create({
-    data: {
-      name: "AI Research Team",
-      description: "Collaborative team working on AI and ML projects for the academic year.",
-      leaderId: createdStudents[0].id,
-    },
+  // 3. Create Teams
+  console.log("Creating Teams...")
+  const team1 = await prisma.team.create({
+    data: { name: 'Alpha Devs', createdBy: studentAccounts[0].id }
   });
-
-  await db.teamMember.createMany({
+  await prisma.teamMember.createMany({
     data: [
-      { teamId: team.id, studentId: createdStudents[0].id, role: "leader" },
-      { teamId: team.id, studentId: createdStudents[1].id, role: "member" },
-      { teamId: team.id, studentId: createdStudents[3].id, role: "member" },
-    ],
+      { userId: studentAccounts[0].id, teamId: team1.id, role: 'CREATOR' },
+      { userId: studentAccounts[1].id, teamId: team1.id, role: 'MEMBER' }
+    ]
   });
 
-  // Link first project to team
-  const firstProject = allProjects[0];
-  if (firstProject) {
-    await db.project.update({
-      where: { id: firstProject.id },
-      data: { teamId: team.id },
+  // 4. Create Projects
+  console.log("Creating Projects...")
+  const projectsData = [
+    { title: 'AI Study Assistant', description: 'A bot to help students parse PDFs into flashcards.', techStack: '["Python","Next.js","OpenAI"]', status: 'APPROVED', userIdx: 0, assignedIdx: 0 },
+    { title: 'Smart Campus IoT', description: 'Monitor classroom occupancy.', techStack: '["C++","Arduino","React"]', status: 'IN_REVIEW', userIdx: 1, assignedIdx: 1 },
+    { title: 'Crypto Wallet', description: 'A simple non-custodial wallet.', techStack: '["Solidity","Ethers.js"]', status: 'SUBMITTED', userIdx: 2, assignedIdx: null },
+    { title: 'Task Manager MVP', description: 'Todo app for students.', techStack: '["React","Node"]', status: 'DRAFT', userIdx: 3, assignedIdx: null },
+    { title: 'VR Chemistry Lab', description: 'Virtual reality simulations for chemistry experiments.', techStack: '["Unity","C#"]', status: 'APPROVED', userIdx: 4, assignedIdx: 2 }
+  ];
+
+  const createdProjects = [];
+  for (const p of projectsData) {
+    const proj = await prisma.project.create({
+      data: {
+        title: p.title,
+        description: p.description,
+        techStack: p.techStack,
+        status: p.status,
+        userId: studentAccounts[p.userIdx].id,
+        assignedTo: p.assignedIdx !== null ? facultyAccounts[p.assignedIdx].id : null,
+        views: Math.floor(Math.random() * 100),
+      }
     });
-  }
-  console.log(`  ✓ Created team "AI Research Team" with 3 members\n`);
+    
+    // Init project counts
+    await prisma.projectCounts.create({
+      data: { projectId: proj.id, viewCount: proj.views, likeCount: 0, bookmarkCount: 0, feedbackCount: 0 }
+    });
+    
+    // Sync UserCounts
+    await prisma.userCounts.update({
+      where: { userId: studentAccounts[p.userIdx].id },
+      data: { projectCount: { increment: 1 } }
+    });
 
-  // Create some comments
-  for (let i = 0; i < Math.min(5, allProjects.length); i++) {
-    const project = allProjects[i];
-    const commenters = createdStudents.filter(s => s.id !== project.studentId);
-    const numComments = 1 + Math.floor(Math.random() * 3);
-    for (let c = 0; c < Math.min(numComments, commenters.length); c++) {
-      await db.comment.create({
-        data: {
-          projectId: project.id,
-          studentId: commenters[c].id,
-          authorName: commenters[c].name,
-          content: [
-            "Great project! The implementation is really clean and well-structured.",
-            "Interesting concept. Have you considered adding dark mode support?",
-            "The tech stack choice is perfect for this use case. Nice work!",
-            "Could you share the API documentation? Would love to understand the backend architecture.",
-            "This is exactly what our campus needed. Very practical solution!",
-          ][Math.floor(Math.random() * 5)],
-        },
-      });
+    createdProjects.push(proj);
+  }
+
+  // 5. Create Likes / Bookmarks / Feedback
+  console.log("Spawning Actions (Likes/Bookmarks)...")
+  
+  // Rahul likes VR Lab
+  await prisma.like.create({ data: { userId: studentAccounts[0].id, projectId: createdProjects[4].id } })
+  await prisma.projectCounts.update({ where: { projectId: createdProjects[4].id }, data: { likeCount: { increment: 1 } } })
+  await prisma.userCounts.update({ where: { userId: studentAccounts[0].id }, data: { likeCount: { increment: 1 } } })
+
+  // Priya bookmarks AI Study
+  await prisma.bookmark.create({ data: { userId: studentAccounts[1].id, projectId: createdProjects[0].id } })
+  await prisma.projectCounts.update({ where: { projectId: createdProjects[0].id }, data: { bookmarkCount: { increment: 1 } } })
+
+  // Dr. Mehta feedback on AI Study
+  console.log("Spawning Feedback...")
+  await prisma.feedback.create({
+    data: {
+      content: 'Excellent implementation of the OpenAI API. Could improve error handling.',
+      rating: 4.5,
+      projectId: createdProjects[0].id,
+      fromUserId: facultyAccounts[0].id,
+      toUserId: studentAccounts[0].id
     }
-  }
-  console.log(`  ✓ Created sample comments\n`);
+  });
+  await prisma.projectCounts.update({ where: { projectId: createdProjects[0].id }, data: { feedbackCount: { increment: 1 } } });
 
-  console.log("✅ Seed complete!\n");
-  console.log(`📊 Summary:`);
-  console.log(`   Students:  ${createdStudents.length}`);
-  console.log(`   Projects:  ${projectCount}`);
-  console.log(`   Likes:     ${likeCount}`);
-  console.log(`   Bookmarks: ${bookmarkCount}`);
-  console.log(`   Submissions: ${submittedProjects.length}`);
-  console.log(`   Team:      1 (AI Research Team, 3 members)\n`);
+
+  // 6. Notifications
+  console.log("Spawning Notifications...")
+  await prisma.notification.create({
+    data: {
+      userId: studentAccounts[0].id,
+      title: 'Project Approved!',
+      message: 'Dr. Priya Mehta approved AI Study Assistant.',
+      type: 'SUCCESS'
+    }
+  });
+
+  console.log("✅ SEEDING COMPLETE!");
 }
 
-seed()
+main()
   .catch((e) => {
-    console.error(e);
-    process.exit(1);
+    console.error(e)
+    process.exit(1)
   })
   .finally(async () => {
-    await db.$disconnect();
-  });
+    await prisma.$disconnect()
+  })

@@ -1,141 +1,142 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Sparkles } from "lucide-react";
+import { Menu, X, ChevronRight, Zap } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const navLinks = [
-  { label: "Features", href: "/#features" },
-  { label: "How It Works", href: "/#how-it-works" },
-  { label: "Pricing", href: "/#pricing" },
-  { label: "Contact", href: "/#contact" },
+  { name: "Features", href: "#features" },
+  { name: "How It Works", href: "#how-it-works" },
+  { name: "Explore", href: "#explore" },
+  { name: "Testimonials", href: "#testimonials" },
 ];
 
-export default function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+export function Navbar() {
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20);
+    const handleScroll = () => setIsScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   return (
-    <motion.header
-      initial={{ y: -20, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.6, ease: "easeOut" }}
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
-        scrolled
-          ? "glass-strong shadow-lg shadow-black/20"
-          : "bg-transparent"
-      }`}
+    <nav
+      className={cn(
+        "fixed top-0 left-0 right-0 z-[100] transition-all duration-300 border-b",
+        isScrolled 
+          ? "bg-white/80 backdrop-blur-lg border-slate-200 py-3 shadow-sm" 
+          : "bg-transparent border-transparent py-5"
+      )}
     >
-      <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 sm:h-18 items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center">
           {/* Logo */}
-          <a href="/" className="flex items-center gap-2.5 group">
-            <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 shadow-lg shadow-violet-500/25 transition-shadow group-hover:shadow-violet-500/40">
-              <Sparkles className="h-5 w-5 text-white" />
+          <Link href="/" className="flex items-center gap-2 group">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-cyan-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
+              <Zap className="w-6 h-6 fill-current" />
             </div>
-            <span className="text-lg sm:text-xl font-bold tracking-tight text-white">
-              Project<span className="gradient-text">Hub</span>
+            <span className="text-xl font-bold tracking-tight text-slate-900">
+              Project<span className="text-blue-600">Hub</span>
             </span>
-          </a>
+          </Link>
 
-          {/* Desktop Nav */}
-          <div className="hidden md:flex items-center gap-1">
+          {/* Desktop Nav Links */}
+          <div className="hidden md:flex items-center gap-8">
             {navLinks.map((link) => (
-              <a
-                key={link.href}
+              <Link
+                key={link.name}
                 href={link.href}
-                className="px-4 py-2 text-sm font-medium text-white/60 transition-colors hover:text-white rounded-lg hover:bg-white/5"
+                className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors"
               >
-                {link.label}
-              </a>
+                {link.name}
+              </Link>
             ))}
           </div>
 
-          {/* Desktop CTAs */}
-          <div className="hidden md:flex items-center gap-3">
-            <a
-              href="/login"
-              className="px-4 py-2 text-sm font-medium text-white/70 transition-colors hover:text-white"
+          {/* Auth Buttons */}
+          <div className="hidden md:flex items-center gap-4">
+            <Link 
+              href="/login" 
+              className="text-sm font-semibold text-blue-600 border border-blue-600/20 hover:bg-blue-50 px-5 py-2.5 rounded-full transition-all"
             >
-              Login
-            </a>
-            <a
-              href="/signup"
-              className="relative group inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/25 transition-all hover:shadow-violet-500/40 hover:scale-[1.02] active:scale-[0.98]"
+              Log In
+            </Link>
+            <Link 
+              href="/signup" 
+              className="text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 px-6 py-2.5 rounded-full shadow-lg shadow-blue-600/20 transition-all flex items-center gap-1"
             >
-              Get Started
-              <svg
-                className="w-4 h-4 transition-transform group-hover:translate-x-0.5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M13 7l5 5m0 0l-5 5m5-5H6"
-                />
-              </svg>
-            </a>
+              Get Started <ChevronRight className="w-4 h-4" />
+            </Link>
           </div>
 
-          {/* Mobile toggle */}
+          {/* Mobile Menu Toggle */}
           <button
-            className="md:hidden p-2 text-white/70 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            aria-label="Toggle menu"
+            className="md:hidden p-2 text-slate-600 hover:text-blue-600 transition-colors"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
-      </nav>
+      </div>
 
-      {/* Mobile Menu */}
+      {/* Mobile Menu Overlay */}
       <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-            className="md:hidden glass-strong border-t border-white/5 overflow-hidden"
-          >
-            <div className="px-4 py-4 space-y-1">
-              {navLinks.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="block px-4 py-2.5 text-sm font-medium text-white/60 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
-                >
-                  {link.label}
-                </a>
-              ))}
-              <div className="pt-3 mt-2 border-t border-white/5 flex flex-col gap-2">
-                <a
+        {mobileMenuOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 bg-slate-900/20 backdrop-blur-sm z-[-1]"
+            />
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              className="fixed top-0 right-0 bottom-0 w-[280px] bg-white shadow-2xl z-[150] p-6 flex flex-col"
+            >
+              <div className="flex justify-between items-center mb-10">
+                <span className="text-xl font-bold text-slate-900">ProjectHub</span>
+                <button onClick={() => setMobileMenuOpen(false)}>
+                  <X className="w-6 h-6 text-slate-400" />
+                </button>
+              </div>
+              <div className="flex flex-col gap-6">
+                {navLinks.map((link) => (
+                  <Link
+                    key={link.name}
+                    href={link.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="text-lg font-semibold text-slate-600 hover:text-blue-600 transition-colors"
+                  >
+                    {link.name}
+                  </Link>
+                ))}
+              </div>
+              <div className="mt-auto flex flex-col gap-4">
+                <Link
                   href="/login"
-                  className="px-4 py-2.5 text-sm font-medium text-white/70 text-center rounded-lg hover:bg-white/5 transition-colors"
+                  className="w-full py-3 text-center font-bold text-blue-600 border border-blue-600/20 rounded-xl"
                 >
-                  Login
-                </a>
-                <a
+                  Log In
+                </Link>
+                <Link
                   href="/signup"
-                  className="px-4 py-2.5 text-sm font-semibold text-white text-center rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 shadow-lg shadow-violet-500/25"
+                  className="w-full py-3 text-center font-bold bg-blue-600 text-white rounded-xl shadow-lg shadow-blue-600/20"
                 >
                   Get Started
-                </a>
+                </Link>
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
-    </motion.header>
+    </nav>
   );
 }

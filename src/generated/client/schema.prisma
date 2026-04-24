@@ -1,0 +1,409 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id                   String   @id @default(cuid())
+  name                 String
+  email                String   @unique
+  password             String   @default("demo123")
+  phone                String   @default("")
+  usn                  String   @unique
+  department           String   @default("BCA")
+  year                 String   @default("2nd Year")
+  semester             String   @default("3rd Semester")
+  batch                String   @default("2024-2027")
+  institution          String   @default("Vimtech")
+  avatar               String   @default("")
+  bio                  String   @default("")
+  skills               String   @default("[]")
+  notificationSettings String   @default("{\"submissions\":true,\"feedback\":true,\"teamInvites\":true,\"announcements\":true,\"deadlines\":true}")
+  preferences          String   @default("{\"darkMode\":true,\"publicProfile\":true,\"showInShowcase\":true,\"allowLikesComments\":true}")
+  profileCompleted     Int      @default(0)
+  points               Int      @default(0)
+  level                String   @default("Beginner")
+  role                 String   @default("student") // student | faculty | admin
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  projects        Project[]
+  likes           Like[]
+  bookmarks       Bookmark[]
+  notifications   Notification[]
+  comments        Comment[]
+  teamMemberships TeamMember[]
+  teamsLed        Team[]          @relation("TeamLeader")
+  studentBadges   StudentBadge[]
+  pointsLogs      PointsLog[]
+  teamMessages    TeamMessage[]
+  resumeExports   ResumeExport[]
+  mentorMessages  MentorMessage[]
+  endorsements    Endorsement[]
+}
+
+model Faculty {
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  password       String   @default("faculty123")
+  department     String   @default("BCA")
+  specialization String   @default("Computer Science")
+  role           String   @default("reviewer") // reviewer | HOD | admin
+  load           Int      @default(0)
+  avatar         String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  notifications  Notification[]
+  workflows      ReviewWorkflow[]
+  mentorMessages MentorMessage[]
+  endorsements   Endorsement[]
+}
+
+model SystemConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  group     String   @default("general") // ai | automation | security | general
+  updatedAt DateTime @updatedAt
+}
+
+model AutomationRule {
+  id        String   @id @default(cuid())
+  name      String
+  trigger   String // project_submitted | review_overdue | etc
+  action    String // assign_reviewer | send_reminder | etc
+  target    String   @default("all")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  techStack   String   @default("[]")
+  liveUrl     String   @default("")
+  githubUrl   String   @default("")
+  tags        String   @default("[]")
+  status      String   @default("draft")
+  views       Int      @default(0)
+  studentId   String
+  aiScore     Int?
+  aiSummary   String   @default("")
+  aiTags      String   @default("[]")
+  demoUrl     String   @default("")
+  demoStatus  String   @default("offline")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  student        Student          @relation(fields: [studentId], references: [id])
+  likes          Like[]
+  bookmarks      Bookmark[]
+  comments       Comment[]
+  submissions    Submission[]
+  team           Team?            @relation(fields: [teamId], references: [id])
+  teamId         String?
+  aiReviews      AiReview[]
+  versions       ProjectVersion[]
+  workflow       ReviewWorkflow?
+  updates        ProjectUpdate[]
+  innovationTags InnovationTag[]
+
+  @@index([studentId])
+  @@index([status])
+}
+
+model Announcement {
+  id         String   @id @default(cuid())
+  title      String
+  message    String
+  priority   String   @default("normal")
+  authorName String   @default("Admin")
+  createdAt  DateTime @default(now())
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  leaderId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leader   Student       @relation("TeamLeader", fields: [leaderId], references: [id])
+  members  TeamMember[]
+  projects Project[]
+  messages TeamMessage[]
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  teamId    String
+  studentId String
+  role      String   @default("member")
+  joinedAt  DateTime @default(now())
+
+  team    Team    @relation(fields: [teamId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@unique([teamId, studentId])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  projectId String
+  studentId String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@unique([projectId, studentId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  projectId String
+  studentId String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@unique([projectId, studentId])
+}
+
+model Submission {
+  id              String    @id @default(cuid())
+  projectId       String
+  status          String    @default("draft")
+  facultyFeedback String    @default("")
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  studentId String?
+  facultyId String?
+  title     String
+  message   String
+  type      String   @default("info")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  student Student? @relation(fields: [studentId], references: [id])
+  faculty Faculty? @relation(fields: [facultyId], references: [id])
+
+  @@index([studentId])
+  @@index([facultyId])
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  projectId  String
+  studentId  String
+  authorName String   @default("")
+  content    String
+  rating     Int?
+  isFaculty  Boolean  @default(false)
+  parentId   String?
+  createdAt  DateTime @default(now())
+
+  project Project   @relation(fields: [projectId], references: [id])
+  student Student   @relation(fields: [studentId], references: [id])
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies Comment[] @relation("CommentReplies")
+}
+
+// ─── AI Review Model ───────────────────────────────────────────────────────────
+model AiReview {
+  id              String   @id @default(cuid())
+  projectId       String
+  totalScore      Int      @default(0)
+  uiScore         Int      @default(0)
+  logicScore      Int      @default(0)
+  innovationScore Int      @default(0)
+  suggestions     String   @default("[]") // JSON array of suggestions
+  tags            String   @default("[]") // JSON array of auto-tags
+  summary         String   @default("")
+  createdAt       DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@index([projectId])
+}
+
+// ─── Version Control ───────────────────────────────────────────────────────────
+model ProjectVersion {
+  id          String   @id @default(cuid())
+  projectId   String
+  versionNum  Int      @default(1)
+  title       String
+  description String   @default("")
+  techStack   String   @default("[]")
+  tags        String   @default("[]")
+  liveUrl     String   @default("")
+  githubUrl   String   @default("")
+  message     String   @default("") // commit message
+  createdAt   DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@index([projectId])
+}
+
+// ─── Gamification ──────────────────────────────────────────────────────────────
+model Badge {
+  id          String   @id @default(cuid())
+  key         String   @unique // e.g. "top_contributor", "fast_submitter"
+  name        String
+  description String
+  icon        String   @default("🏆")
+  color       String   @default("violet")
+  requirement String   @default("") // human-readable requirement
+  createdAt   DateTime @default(now())
+
+  studentBadges StudentBadge[]
+}
+
+model StudentBadge {
+  id        String   @id @default(cuid())
+  studentId String
+  badgeId   String
+  earnedAt  DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+  badge   Badge   @relation(fields: [badgeId], references: [id])
+
+  @@unique([studentId, badgeId])
+}
+
+model PointsLog {
+  id        String   @id @default(cuid())
+  studentId String
+  points    Int
+  reason    String
+  createdAt DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@index([studentId])
+}
+
+// ─── Team Chat ─────────────────────────────────────────────────────────────────
+model TeamMessage {
+  id          String   @id @default(cuid())
+  teamId      String
+  studentId   String
+  senderName  String
+  content     String
+  messageType String   @default("text") // text | activity
+  createdAt   DateTime @default(now())
+
+  team    Team    @relation(fields: [teamId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@index([teamId])
+}
+
+// ─── Resume Export ─────────────────────────────────────────────────────────────
+model ResumeExport {
+  id         String   @id @default(cuid())
+  studentId  String
+  exportedAt DateTime @default(now())
+  template   String   @default("modern")
+
+  student Student @relation(fields: [studentId], references: [id])
+}
+
+// ─── Institutional Messaging ──────────────────────────────────────────────────
+model BroadcastHistory {
+  id         String   @id @default(cuid())
+  senderName String   @default("Admin")
+  title      String
+  message    String
+  target     String   @default("all") // students | faculty | both
+  type       String   @default("info")
+  createdAt  DateTime @default(now())
+}
+
+// ─── Academic Governance ──────────────────────────────────────────────────────
+model AcademicPolicy {
+  id        String   @id @default(cuid())
+  facultyId String?
+  key       String   @unique
+  value     String   @default("") // JSON for rubrics/weights
+  group     String   @default("general")
+  createdAt DateTime @default(now())
+}
+
+model ReviewWorkflow {
+  id             String   @id @default(cuid())
+  projectId      String   @unique
+  status         String   @default("assigned") // assigned | reviewing | revision | approved
+  timeTracked    Int      @default(0) // seconds spent
+  priority       String   @default("normal")
+  reviewerId     String
+  lastActivityAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+  faculty Faculty @relation(fields: [reviewerId], references: [id])
+}
+
+model ProjectUpdate {
+  id          String   @id @default(cuid())
+  projectId   String
+  title       String
+  description String
+  type        String   @default("submission") // submission | review | feedback | version
+  createdAt   DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+}
+
+model MentorMessage {
+  id         String   @id @default(cuid())
+  facultyId  String
+  studentId  String
+  senderType String // faculty | student
+  content    String
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  faculty Faculty @relation(fields: [facultyId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+}
+
+model Endorsement {
+  id        String   @id @default(cuid())
+  studentId String
+  facultyId String
+  type      String // recommendation | certificate | award
+  content   String
+  createdAt DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+  faculty Faculty @relation(fields: [facultyId], references: [id])
+}
+
+model InnovationTag {
+  id        String   @id @default(cuid())
+  projectId String
+  tag       String // research | patent | funding | elite
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+}

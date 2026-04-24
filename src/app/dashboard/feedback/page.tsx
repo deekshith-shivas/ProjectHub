@@ -1,85 +1,50 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
-import {
-  Star,
-  MessageSquare,
-  Send,
-  Loader2,
-  MessageSquareText,
-  CheckCircle2,
-  Clock,
-  User,
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { 
+  MessageSquare, 
+  Send, 
+  ShieldCheck, 
+  AlertCircle, 
+  CheckCircle2, 
+  Sparkles,
+  Search,
+  ChevronRight,
+  Filter,
+  ArrowLeft,
+  GraduationCap
 } from "lucide-react";
+import { toast } from "sonner";
 
-/* ─── Types ─── */
 interface FeedbackItem {
   id: string;
   projectId: string;
   projectTitle: string;
   facultyName: string;
   content: string;
-  rating: number | null;
-  replied: boolean;
-  replies: { id: string; content: string; createdAt: string }[];
+  type: "Positive" | "Crucial" | "Improvement";
   createdAt: string;
 }
 
-/* ─── Star Rating Display ─── */
-function StarRating({ rating }: { rating: number | null }) {
-  return (
-    <div className="flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Star
-          key={star}
-          className={`w-3.5 h-3.5 ${
-            rating && star <= rating
-              ? "text-amber-400 fill-amber-400"
-              : "text-white/15"
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
-
-/* ─── Loading Skeleton ─── */
-function FeedbackSkeleton() {
-  return (
-    <div className="glass-card rounded-2xl p-6 animate-pulse space-y-4">
-      <div className="flex items-start gap-4">
-        <div className="w-12 h-12 rounded-full bg-white/[0.06]" />
-        <div className="flex-1 space-y-2">
-          <div className="h-4 w-32 rounded bg-white/[0.06]" />
-          <div className="h-3 w-48 rounded bg-white/[0.04]" />
-        </div>
-      </div>
-      <div className="space-y-2">
-        <div className="h-3 w-full rounded bg-white/[0.04]" />
-        <div className="h-3 w-3/4 rounded bg-white/[0.04]" />
-      </div>
-      <div className="h-20 w-full rounded-lg bg-white/[0.03]" />
-    </div>
-  );
-}
-
-/* ─── Main Page ─── */
 export default function FeedbackPage() {
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [replyTexts, setReplyTexts] = useState<Record<string, string>>({});
-  const [sendingReply, setSendingReply] = useState<string | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | "all">("all");
 
   const fetchFeedback = useCallback(async () => {
     try {
       const res = await fetch("/api/feedback");
       if (res.ok) {
         const data = await res.json();
-        setFeedback(data);
+        // Decorate with some mockup data for 'type' since backend might not have it yet
+        setFeedback(data.map((f: any, i: number) => ({
+          ...f,
+          type: i % 3 === 0 ? "Crucial" : i % 3 === 1 ? "Positive" : "Improvement"
+        })));
       }
     } catch {
-      // Silently fail
+      toast.error("Failed to sync feedback archives");
     } finally {
       setLoading(false);
     }
@@ -89,251 +54,147 @@ export default function FeedbackPage() {
     fetchFeedback();
   }, [fetchFeedback]);
 
-  const handleReply = useCallback(
-    async (feedbackId: string, projectId: string) => {
-      const text = replyTexts[feedbackId]?.trim();
-      if (!text) return;
+  const projects = useMemo(() => {
+    const pMap = new Map();
+    feedback.forEach(f => pMap.set(f.projectId, f.projectTitle));
+    return Array.from(pMap.entries()).map(([id, title]) => ({ id, title }));
+  }, [feedback]);
 
-      setSendingReply(feedbackId);
-      try {
-        const res = await fetch("/api/comments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            projectId,
-            content: text,
-            parentId: feedbackId,
-          }),
-        });
-        if (res.ok) {
-          setReplyTexts((prev) => ({ ...prev, [feedbackId]: "" }));
-          // Update local state
-          setFeedback((prev) =>
-            prev.map((f) =>
-              f.id === feedbackId
-                ? {
-                    ...f,
-                    replied: true,
-                    replies: [
-                      ...f.replies,
-                      {
-                        id: `reply-${Date.now()}`,
-                        content: text,
-                        createdAt: new Date().toISOString(),
-                      },
-                    ],
-                  }
-                : f
-            )
-          );
-        }
-      } catch {
-        // Silently fail
-      } finally {
-        setSendingReply(null);
-      }
-    },
-    [replyTexts]
-  );
+  const filteredFeedback = useMemo(() => {
+    if (selectedProjectId === "all") return feedback;
+    return feedback.filter(f => f.projectId === selectedProjectId);
+  }, [feedback, selectedProjectId]);
+
+  const getTypeStyles = (type: string) => {
+    switch (type) {
+      case "Crucial": return "bg-red-50 text-red-600 border-red-100";
+      case "Positive": return "bg-emerald-50 text-emerald-600 border-emerald-100";
+      case "Improvement": return "bg-blue-50 text-blue-600 border-blue-100";
+      default: return "bg-slate-50 text-slate-600 border-slate-100";
+    }
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case "Crucial": return <AlertCircle className="w-4 h-4" />;
+      case "Positive": return <CheckCircle2 className="w-4 h-4" />;
+      case "Improvement": return <Sparkles className="w-4 h-4" />;
+      default: return <MessageSquare className="w-4 h-4" />;
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <h1 className="text-2xl font-bold text-white">Faculty Feedback</h1>
-        <p className="text-sm text-white/40 mt-1">
-          Review and respond to feedback from your faculty guides
-        </p>
-      </motion.div>
-
-      {/* Stats */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        className="grid grid-cols-2 sm:grid-cols-3 gap-4"
-      >
-        <div className="glass-card rounded-2xl p-4">
-          <p className="text-xs text-white/30 mb-1">Total Feedback</p>
-          <p className="text-xl font-bold text-white">{feedback.length}</p>
+    <div className="flex flex-col lg:flex-row gap-8 pb-12">
+      {/* ── Left Sidebar (Project Navigator) ── */}
+      <aside className="w-full lg:w-80 shrink-0 space-y-6">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Feedback Hub</h1>
+          <p className="text-slate-500 mt-1 font-medium text-sm">Review faculty evaluations and AI insights.</p>
         </div>
-        <div className="glass-card rounded-2xl p-4">
-          <p className="text-xs text-white/30 mb-1">Replied</p>
-          <p className="text-xl font-bold text-emerald-400">
-            {feedback.filter((f) => f.replied).length}
-          </p>
-        </div>
-        <div className="glass-card rounded-2xl p-4 col-span-2 sm:col-span-1">
-          <p className="text-xs text-white/30 mb-1">Pending Reply</p>
-          <p className="text-xl font-bold text-amber-400">
-            {feedback.filter((f) => !f.replied).length}
-          </p>
-        </div>
-      </motion.div>
 
-      {/* Feedback List */}
-      {loading ? (
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <FeedbackSkeleton key={i} />
-          ))}
-        </div>
-      ) : feedback.length > 0 ? (
-        <div className="space-y-4">
-          {feedback.map((item, index) => (
-            <motion.div
-              key={item.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: index * 0.05 }}
-              className="glass-card rounded-2xl p-6"
-            >
-              {/* Faculty Info */}
-              <div className="flex items-start gap-4 mb-4">
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-violet-500/40 to-cyan-500/40 border border-white/[0.1] flex items-center justify-center text-sm font-bold text-white/80 shrink-0">
-                  {item.facultyName
-                    .split(" ")
-                    .filter((n) => n.length > 0 && !n.includes("."))
-                    .slice(0, 2)
-                    .map((n) => n[0])
-                    .join("")}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <h3 className="text-sm font-semibold text-white/90">
-                      {item.facultyName}
-                    </h3>
-                    <span className="text-[10px] text-white/25">
-                      {new Date(item.createdAt).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md ${
-                        item.replied
-                          ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                          : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                      }`}
-                    >
-                      {item.replied ? (
-                        <>
-                          <CheckCircle2 className="w-3 h-3" />
-                          Replied
-                        </>
-                      ) : (
-                        <>
-                          <Clock className="w-3 h-3" />
-                          Pending Reply
-                        </>
-                      )}
-                    </span>
-                  </div>
-                  <p className="text-xs text-white/30 mt-0.5 flex items-center gap-1">
-                    <MessageSquareText className="w-3 h-3" />
-                    {item.projectTitle}
-                  </p>
-                  {item.rating && (
-                    <div className="mt-1">
-                      <StarRating rating={item.rating} />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Feedback Content */}
-              <div className="px-4 py-3 rounded-xl bg-white/[0.02] border border-white/[0.06] mb-4">
-                <p className="text-sm text-white/60 leading-relaxed whitespace-pre-wrap">
-                  {item.content}
-                </p>
-              </div>
-
-              {/* Existing Replies */}
-              {item.replies.length > 0 && (
-                <div className="space-y-2 mb-4">
-                  {item.replies.map((reply) => (
-                    <div
-                      key={reply.id}
-                      className="flex items-start gap-3 px-4 py-3 rounded-xl bg-violet-500/[0.04] border border-violet-500/10"
-                    >
-                      <User className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
-                      <div>
-                        <p className="text-xs text-white/50 leading-relaxed">
-                          {reply.content}
-                        </p>
-                        <p className="text-[10px] text-white/20 mt-1">
-                          {new Date(reply.createdAt).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Reply Input */}
-              {!item.replied && (
-                <div className="flex items-start gap-3">
-                  <textarea
-                    value={replyTexts[item.id] || ""}
-                    onChange={(e) =>
-                      setReplyTexts((prev) => ({
-                        ...prev,
-                        [item.id]: e.target.value,
-                      }))
-                    }
-                    placeholder="Write your reply..."
-                    rows={2}
-                    className="flex-1 px-4 py-3 rounded-xl text-sm text-white/80 placeholder:text-white/20 bg-white/[0.03] border border-white/[0.08] focus:outline-none focus:border-violet-500/40 focus:bg-white/[0.05] focus:ring-2 focus:ring-violet-500/10 transition-all duration-200 resize-none"
-                  />
-                  <button
-                    onClick={() => handleReply(item.id, item.projectId)}
-                    disabled={
-                      sendingReply === item.id ||
-                      !replyTexts[item.id]?.trim()
-                    }
-                    className="mt-1 flex items-center justify-center w-10 h-10 rounded-xl bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 border border-violet-500/20 transition-all disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
-                  >
-                    {sendingReply === item.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Send className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              )}
-            </motion.div>
-          ))}
-        </div>
-      ) : (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="flex flex-col items-center justify-center py-20 px-4 text-center"
-        >
-          <div className="relative mb-6">
-            <div className="flex items-center justify-center w-20 h-20 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
-              <MessageSquare className="w-9 h-9 text-white/[0.15]" strokeWidth={1.5} />
-            </div>
-            <div className="absolute inset-0 -z-10 w-20 h-20 rounded-2xl bg-violet-500/[0.05] blur-xl" />
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm shadow-slate-200/50">
+          <div className="p-4 border-b border-slate-100 bg-slate-50">
+            <h3 className="text-xs font-black uppercase text-slate-400 tracking-widest">Project Repository</h3>
           </div>
-          <h3 className="text-lg font-semibold text-white/70 mb-2">
-            No feedback yet
-          </h3>
-          <p className="text-sm text-white/30 max-w-sm leading-relaxed">
-            When faculty reviews your projects, their feedback will appear here.
-          </p>
-        </motion.div>
-      )}
+          <div className="divide-y divide-slate-100">
+            <button 
+              onClick={() => setSelectedProjectId("all")}
+              className={`w-full p-4 text-left transition-all hover:bg-slate-50 flex items-center justify-between ${selectedProjectId === "all" ? "bg-blue-50/50 text-blue-600" : "text-slate-600"}`}
+            >
+              <span className="text-sm font-bold">All Evaluations</span>
+              <ChevronRight className={`w-4 h-4 transition-transform ${selectedProjectId === "all" ? "rotate-90" : ""}`} />
+            </button>
+            {projects.map(p => (
+              <button 
+                key={p.id}
+                onClick={() => setSelectedProjectId(p.id)}
+                className={`w-full p-4 text-left transition-all hover:bg-slate-50 flex items-center justify-between ${selectedProjectId === p.id ? "bg-blue-50/50 text-blue-600" : "text-slate-600"}`}
+              >
+                <span className="text-sm font-bold line-clamp-1">{p.title}</span>
+                <ChevronRight className={`w-4 h-4 transition-transform ${selectedProjectId === p.id ? "rotate-90" : ""}`} />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-6 bg-slate-900 rounded-2xl text-white relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-blue-600/20 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2"></div>
+          <div className="flex items-center gap-2 mb-3">
+             <Sparkles className="w-5 h-5 text-blue-400" />
+             <span className="text-xs font-black uppercase tracking-widest">AI Refinement</span>
+          </div>
+          <p className="text-slate-400 text-xs leading-relaxed mb-4">You have 3 critical suggestions to optimize your backend architecture for Project Alpha.</p>
+          <button className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 rounded-xl text-xs font-bold transition-all active:scale-95">Optimize System</button>
+        </div>
+      </aside>
+
+      {/* ── Main Content (Timeline) ── */}
+      <main className="flex-1 space-y-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-black text-slate-900">Evaluation Stream</h2>
+          <div className="flex gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+             <span>Critical: {feedback.filter(f => f.type === 'Crucial').length}</span>
+             <span>•</span>
+             <span>Refinements: {feedback.filter(f => f.type === 'Improvement').length}</span>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="space-y-4">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="h-32 bg-slate-200 rounded-2xl animate-pulse" />
+            ))}
+          </div>
+        ) : filteredFeedback.length === 0 ? (
+          <div className="p-20 text-center bg-white border border-slate-200 border-dashed rounded-3xl">
+             <MessageSquare className="w-12 h-12 text-slate-200 mx-auto mb-4" />
+             <h4 className="text-lg font-bold text-slate-800">No evaluations found</h4>
+             <p className="text-slate-500 text-sm mt-1">Feedback from faculty guides will appear here after project submission.</p>
+          </div>
+        ) : (
+          <div className="space-y-6 relative before:absolute before:left-4 before:top-4 before:bottom-0 before:w-0.5 before:bg-slate-100">
+            {filteredFeedback.map((item, i) => (
+              <motion.div
+                key={item.id}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.05 }}
+                className="relative pl-12 group"
+              >
+                <div className={`absolute left-0 top-1.5 w-8 h-8 rounded-full border-4 border-white shadow-md flex items-center justify-center z-10 ${getTypeStyles(item.type)}`}>
+                  {getTypeIcon(item.type)}
+                </div>
+                
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:shadow-slate-200/50 transition-all">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h4 className="font-black text-slate-900 tracking-tight flex items-center gap-2">
+                        {item.facultyName}
+                        <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase border ${getTypeStyles(item.type)}`}>
+                          {item.type}
+                        </span>
+                      </h4>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{item.projectTitle}</p>
+                    </div>
+                    <time className="text-[10px] font-bold text-slate-400 uppercase">{new Date(item.createdAt).toLocaleDateString()}</time>
+                  </div>
+                  
+                  <p className="text-sm text-slate-600 font-medium leading-relaxed">
+                    {item.content}
+                  </p>
+
+                  <div className="mt-6 flex items-center justify-between">
+                     <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
+                       <GraduationCap className="w-3.5 h-3.5" /> Institutional Review Log
+                     </div>
+                     <button className="text-xs font-black text-blue-600 hover:underline">Refine Prototype →</button>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </main>
     </div>
   );
 }

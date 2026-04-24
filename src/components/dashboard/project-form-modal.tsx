@@ -275,7 +275,7 @@ export function ProjectFormModal({
                     type="text"
                     value={form.title}
                     onChange={(e) => updateField("title", e.target.value)}
-                    placeholder="e.g., AI-Powered Resume Builder"
+                    placeholder="e.g., Cloud-based Collaboration Portal"
                     className={inputBase}
                     autoFocus
                   />
